@@ -1,0 +1,17 @@
+From: Kabir Rao <kabir.rao@example.test>
+To: careers@example.test
+Subject: Application for Data Analyst
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="foundryy-demo"
+
+--foundryy-demo
+Content-Type: text/plain; charset=utf-8
+
+Name: Kabir Rao
+Education: B.Sc Statistics
+College: Example University
+Skills: Python, SQL, Tableau
+Experience: Software Studio
+Duration: 1 year
+https://portfolio.example.test/Kabir
+--foundryy-demo--

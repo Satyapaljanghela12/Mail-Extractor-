@@ -1,0 +1,46 @@
+{
+  "intake-listener": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:PutObject"
+        ],
+        "Resource": "arn:aws:s3:::REPLACE_BUCKET/foundryy-test/intake/*"
+      }
+    ]
+  },
+  "intake-worker": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:GetObject",
+          "s3:PutObject"
+        ],
+        "Resource": "arn:aws:s3:::REPLACE_BUCKET/foundryy-test/intake/*"
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "bedrock:InvokeModel"
+        ],
+        "Resource": "arn:aws:bedrock:us-east-1::foundation-model/REPLACE_MODEL_ID"
+      }
+    ]
+  },
+  "intake-api": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:GetObject"
+        ],
+        "Resource": "arn:aws:s3:::REPLACE_BUCKET/foundryy-test/intake/*"
+      }
+    ]
+  }
+}

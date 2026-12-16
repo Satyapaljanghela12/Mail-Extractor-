@@ -1,0 +1,20 @@
+From: Neel Shah <neel.shah@example.test>
+To: careers@example.test
+Subject: Application for Frontend Developer
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="foundryy-demo"
+
+--foundryy-demo
+Content-Type: text/plain; charset=utf-8
+
+Name: Neel Shah
+Education: B.Tech CSE
+College: Example University
+Pass-out year: 2024
+Phone: +1 202 555 0141
+Duration: 1 year
+Frontend - React, TypeScript, Next.js, HTML, CSS, JavaScript
+Backend - Node.js, Express
+Database - PostgreSQL, Redis
+Production - AWS, Docker, Git
+--foundryy-demo--

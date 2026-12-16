@@ -1,0 +1,23 @@
+From: Meera Iyer <meera.iyer@example.test>
+To: careers@example.test
+Subject: Application for UI/UX Designer
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="foundryy-demo"
+
+--foundryy-demo
+Content-Type: text/plain; charset=utf-8
+
+Name: Meera Iyer
+Education: M.Des
+College: Example University
+Skills: Figma, Sketch, Adobe XD
+Experience: Software Studio
+Duration: 2 years
+https://portfolio.example.test/Meera
+--foundryy-demo
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename="Notes.txt"
+Content-Transfer-Encoding: base64
+
+U3ludGhldGljIHNhbXBsZQ==
+--foundryy-demo--

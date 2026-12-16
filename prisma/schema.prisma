@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  Pending
+  Processing
+  Processed
+  Partial
+  Failed
+}
+
+enum HiringStage {
+  New
+  Reviewing
+  Shortlisted
+  Interview
+  Hired
+  Rejected
+}
+
+model Mailbox {
+  id        String    @id
+  epoch     String
+  cursor    BigInt    @default(0)
+  mode      String    @default("Offline")
+  lastSync  DateTime?
+  heartbeat DateTime?
+  requested Boolean   @default(false)
+  error     String?
+}
+
+model Candidate {
+  id           String        @id @default(uuid())
+  email        String?       @unique
+  name         String?
+  phone        String?
+  education    String?
+  college      String?
+  passoutYear  String?       @db.VarChar(4)
+  skills       String?
+  experience   String?
+  duration     String?
+  links        String?
+  locked       String[]      @default([])
+  applications Application[]
+}
+
+model Application {
+  id              String      @id @default(uuid())
+  candidateId     String
+  candidate       Candidate   @relation(fields: [candidateId], references: [id])
+  role            String?
+  roleKey         String
+  submittedSkills String?
+  locked          Boolean     @default(false)
+  receivedAt      DateTime
+  updatedAt       DateTime    @updatedAt
+  status          Status
+  stage           HiringStage @default(New)
+  flags           String[]
+  emails          Email[]
+  edits           Edit[]
+
+  @@unique([candidateId, roleKey])
+  @@index([receivedAt])
+}
+
+model Email {
+  id            String       @id @default(uuid())
+  mailbox       String
+  epoch         String
+  uid           BigInt
+  hash          String
+  key           String?
+  subject       String?
+  sender        String?
+  recipients    String?
+  body          String?      @db.Text
+  receivedAt    DateTime
+  sentAt        DateTime?
+  extracted     Json?
+  flags         String[]     @default([])
+  applicationId String?
+  application   Application? @relation(fields: [applicationId], references: [id])
+  files         Attachment[]
+  job           Job?
+
+  @@unique([mailbox, epoch, uid])
+  @@unique([mailbox, hash])
+  @@index([applicationId])
+}
+
+model Attachment {
+  id      String  @id @default(uuid())
+  emailId String
+  email   Email   @relation(fields: [emailId], references: [id])
+  name    String
+  key     String  @unique
+  type    String
+  size    Int
+  issue   String?
+  preview String? @db.Text
+}
+
+model Job {
+  id          String            @id @default(uuid())
+  emailId     String            @unique
+  email       Email             @relation(fields: [emailId], references: [id])
+  status      Status            @default(Pending)
+  availableAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt
+  attempts    Int               @default(0)
+  cycle       Int               @default(0)
+  lease       DateTime?         @db.Timestamptz(3)
+  token       String?
+  errors      ProcessingError[]
+
+  @@index([status, availableAt])
+}
+
+model ProcessingError {
+  id     String   @id @default(uuid())
+  jobId  String
+  job    Job      @relation(fields: [jobId], references: [id])
+  reason String
+  at     DateTime @default(now())
+}
+
+model Edit {
+  id            String      @id @default(uuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+  actor         String
+  at            DateTime    @default(now())
+  changes       Json
+}

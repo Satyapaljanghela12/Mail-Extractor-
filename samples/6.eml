@@ -1,0 +1,11 @@
+From: Ishita Nair <ishita.nair@example.test>
+To: careers@example.test
+Subject: Application for Full Stack Developer
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="foundryy-demo"
+
+--foundryy-demo
+Content-Type: text/html; charset=utf-8
+
+Name: Ishita Nair<br>Education: B.Tech IT<br>College: Example University<br>Skills: React, Node.js, MongoDB<br>Experience: Software Studio<br>Duration: 3 years<br>https://portfolio.example.test/Ishita<br>Phone: +1 202 555 0105
+--foundryy-demo--

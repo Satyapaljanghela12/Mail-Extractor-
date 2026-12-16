@@ -1,0 +1,20 @@
+From: Aisha Roy <aisha.roy@example.test>
+To: careers@example.test
+Subject: Application for Frontend Developer
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="foundryy-demo"
+
+--foundryy-demo
+Content-Type: text/plain; charset=utf-8
+
+Name: Aisha Roy
+Education: B.Tech IT
+College: Example University
+Pass-out year: 2023
+Phone: +1 202 555 0140
+Duration: 2 years
+Frontend - HTML, CSS, React
+Backend - Python
+Database - MySQL
+Production - GitHub Actions
+--foundryy-demo--
