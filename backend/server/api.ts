@@ -16,7 +16,7 @@ import pg from 'pg'
 import { db, env, mailbox, log, hash } from './config'
 import { profile } from './extract'
 import { get } from './storage'
-import { criteriaFor, matches, skillTokens } from '../shared/skills'
+import { categories, criteriaFor, grouped, matches, skillTokens } from '../shared/skills'
 type SkillSource = {
   submittedSkills: string | null
   candidate: { locked: string[]; skills: string | null }
@@ -25,11 +25,14 @@ const currentSkills = (a: SkillSource) =>
   a.candidate.locked.includes('skills') ? a.candidate.skills : a.submittedSkills
 function visible<T extends SkillSource>(a: T) {
   const { submittedSkills, ...rest } = a
+  const skills = currentSkills({ submittedSkills, candidate: rest.candidate })
   return {
     ...rest,
     candidate: {
       ...a.candidate,
-      skills: a.candidate.locked.includes('skills') ? a.candidate.skills : submittedSkills,
+      skills,
+      skillList: skillTokens(skills),
+      skillGroups: grouped(skills),
     },
   }
 }
@@ -305,14 +308,32 @@ export async function build() {
       }),
     ),
   )
-  const updates = profile
+  // Keep accepting plain text from API clients. The dashboard sends all five
+  // groups together so that skill aliases and category rules live here only.
+  const skillFields = z
+    .record(z.enum(categories), z.string().max(1000))
+    .transform(
+      (groups) =>
+        categories
+          .flatMap((k) =>
+            groups[k]
+              .split(/[,;]+/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map((s) => (grouped(s)[k].length ? s : k + ': ' + s)),
+          )
+          .join(', ') || null,
+    )
+    .pipe(profile.shape.skills)
+  const editable = profile.extend({ skills: z.union([profile.shape.skills, skillFields]) })
+  const updates = editable
     .partial()
     .extend({
       reviewed: z.boolean().optional(),
       stage: z.enum(HiringStage).optional(),
     })
     .refine((v) => Object.keys(v).length > 0)
-  const personUpdates = profile
+  const personUpdates = editable
     .omit({ role: true })
     .partial()
     .refine((v) => Object.keys(v).length > 0)
@@ -525,7 +546,7 @@ export async function build() {
   )
   return app
 }
-if (process.argv[1]?.endsWith('api.ts'))
+if (require.main === module)
   build()
     .then((a) => a.listen({ host: '127.0.0.1', port: env.API_PORT }))
     .then(() => log('api_ready'))

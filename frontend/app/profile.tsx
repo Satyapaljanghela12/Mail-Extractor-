@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Download, Eye, FileText, Mail, PenLine, RotateCcw, TriangleAlert } from 'lucide-react'
 import { Button, Sheet } from '../components/ui'
 import { Skills } from './skills'
-import { grouped, categories } from '../shared/skills'
-import { api, base, date, err, initials, label, type Message, type Details } from './data'
+import { api, base, categories, date, err, initials, label, type Message, type Details } from './data'
 const labels = {
   name: 'Full name',
   role: 'Applied position',
@@ -204,29 +203,17 @@ export function Profile({
               onSubmit={(e) => {
                 e.preventDefault()
                 const form = new FormData(e.currentTarget)
-                const old = grouped(c.skills)
-                const changed = categories.some(
-                  (k) => String(form.get('group-' + k) || '').trim() !== old[k].join(', '),
+                const groups = Object.fromEntries(
+                  categories.map((k) => [k, String(form.get('group-' + k) || '').trim()]),
                 )
-                if (changed)
-                  form.set(
-                    'skills',
-                    categories
-                      .flatMap((k) =>
-                        String(form.get('group-' + k) || '')
-                          .split(/[,;]+/)
-                          .map((s) => s.trim())
-                          .filter(Boolean)
-                          .map((s) => (grouped(s)[k].length ? s : k + ': ' + s)),
-                      )
-                      .join(', '),
-                  )
                 categories.forEach((k) => form.delete('group-' + k))
-                const changes = Object.fromEntries(
+                const changes: Record<string, unknown> = Object.fromEntries(
                   [...form]
                     .map(([k, v]) => [k, String(v).trim() || null])
                     .filter(([k, v]) => v !== (k === 'role' ? item.role : c[k as keyof typeof c])),
                 )
+                if (categories.some((k) => groups[k] !== c.skillGroups[k].join(', ')))
+                  changes.skills = groups
                 if (Object.keys(changes).length) void update(changes)
                 else edit(false)
               }}
@@ -261,13 +248,13 @@ export function Profile({
                               {g}
                               <input
                                 name={'group-' + g}
-                                defaultValue={grouped(v)[g].join(', ')}
+                                defaultValue={c.skillGroups[g].join(', ')}
                                 placeholder="Comma-separated skills"
                               />
                             </label>
                           ))
                         ) : (
-                          <Skills raw={v} />
+                          <Skills data={c.skillGroups} />
                         )}
                       </div>
                     )

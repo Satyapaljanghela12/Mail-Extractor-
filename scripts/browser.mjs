@@ -1,6 +1,10 @@
-import 'dotenv/config'
-import { chromium, expect } from '@playwright/test'
+import { createRequire } from 'node:module'
 import fs from 'node:fs/promises'
+const { chromium, expect } = createRequire(new URL('../frontend/package.json', import.meta.url))(
+  '@playwright/test',
+)
+process.loadEnvFile('backend/.env')
+await fs.mkdir('.local', { recursive: true })
 if (
   process.env.APP_ORIGIN !== 'http://127.0.0.1:3000' ||
   process.env.MAIL_MODE !== 'local' ||
@@ -74,12 +78,12 @@ try {
   await expect(aarav.locator('[data-column="skills"]')).toBeHidden()
   await page.screenshot({ path: '.local/mobile.png' })
   if (process.argv.includes('--delivery')) {
-    const uid = Math.max(...(await fs.readdir('.local/inbox')).map((x) => parseInt(x) || 0)) + 1
-    const data = (await fs.readFile('samples/3.eml', 'utf8'))
+    const uid = Math.max(...(await fs.readdir('backend/.local/inbox')).map((x) => parseInt(x) || 0)) + 1
+    const data = (await fs.readFile('backend/samples/3.eml', 'utf8'))
       .replaceAll('Kabir Rao', 'Kavya Anand')
       .replaceAll('kabir.rao@', 'kavya.anand@')
       .replace('Application for Data Analyst', 'Application for Data Analyst ' + uid)
-    await fs.writeFile('.local/inbox/' + uid + '.eml', data, { flag: 'wx' })
+    await fs.writeFile('backend/.local/inbox/' + uid + '.eml', data, { flag: 'wx' })
     await expect(page.locator('tbody tr').first()).toContainText('Data Analyst ' + uid, {
       timeout: 20000,
     })

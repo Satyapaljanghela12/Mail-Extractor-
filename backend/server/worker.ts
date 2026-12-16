@@ -185,6 +185,6 @@ async function run() {
     }
   }
 }
-if (process.argv[1]?.endsWith('worker.ts')) {
+if (require.main === module) {
   for (let i = 0; i < env.WORKERS; i++) void run()
 }

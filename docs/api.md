@@ -2,6 +2,8 @@
 
 The API root is `/api/v1`. After sign-in, open [Swagger UI](http://127.0.0.1:3000/api/v1/docs/) or [OpenAPI JSON](http://127.0.0.1:3000/api/v1/docs/json). Interactive documentation shares the login cookie.
 
+The [standalone backend](../backend/README.md) serves these routes directly on `http://127.0.0.1:4310`. The standalone frontend proxies them from port 3000.
+
 Send JSON for writes with a body. Use the same origin as the UI. The API checks browser origins, uses an HTTP-only signed SameSite Strict session lasting eight hours and applies a login rate limit. HTTPS origins receive Secure cookies. Rotating the signing secret invalidates outstanding sessions.
 
 | Method | Relative route | Behavior |
@@ -37,6 +39,20 @@ For example, send the following JSON to PATCH an application. Only include chang
 }
 ```
 
-Candidate fields are name, email, phone, education, college, passoutYear, skills, experience, duration and links. Email must be valid when supplied. Values are strings or null. Edit history includes actor, timestamp and changes. Errors use `{"error":{"code":409,"message":"Conflicting record"}}` with HTTP status codes including 400, 401, 403, 404, 409, 429 and 500.
+Candidate fields are name, email, phone, education, college, passoutYear, skills, experience, duration and links. Email must be valid when supplied. Values are strings or null. For skills, clients may also submit an object with all five categories as comma-separated strings. Use an empty string for an empty category.
+
+```json
+{
+  "skills": {
+    "Frontend": "React, TypeScript",
+    "Backend": "Node.js",
+    "Database": "PostgreSQL",
+    "Production": "AWS",
+    "Other": ""
+  }
+}
+```
+
+Application lists and details include `candidate.skillList` and `candidate.skillGroups` for display, along with the original `candidate.skills` string. The backend owns the category and alias rules. Edit history includes actor, timestamp and changes. Errors use `{"error":{"code":409,"message":"Conflicting record"}}` with HTTP status codes including 400, 401, 403, 404, 409, 429 and 500.
 
 For Super Admin integration, replace the standalone login guard with the host application's verified Super Admin check, populate the audit actor from the authenticated principal, and retain the same origin for cookies, file downloads and EventSource. Refetch lists and the open profile on each event, including the initial connection. No applicant data is transmitted in SSE payloads.

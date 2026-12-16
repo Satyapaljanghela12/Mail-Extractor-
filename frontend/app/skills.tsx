@@ -1,7 +1,6 @@
-import { categories, grouped } from '../shared/skills'
+import { categories, type SkillGroups } from './data'
 
-export function Skills({ raw }: { raw: string | null }) {
-  const data = grouped(raw)
+export function Skills({ data }: { data: SkillGroups }) {
   return (
     <span className="skill-list">
       {categories.map((k) =>

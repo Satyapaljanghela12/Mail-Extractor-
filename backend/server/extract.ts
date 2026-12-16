@@ -1,6 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { convert } from 'html-to-text'
 import { fork } from 'node:child_process'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
 import { env } from './config'
@@ -103,7 +104,7 @@ async function nova(text: string, flags: Set<string>) {
 }
 async function readDocument(buffer: Buffer, pdf: boolean): Promise<string> {
   return new Promise((resolve) => {
-    const child = fork('server/document.mjs', [], {
+    const child = fork(join(__dirname, 'document.mjs'), [], {
       serialization: 'advanced',
       execArgv: ['--max-old-space-size=192'],
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],

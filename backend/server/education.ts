@@ -42,7 +42,7 @@ export function graduation(text: string, flags: Set<string>) {
         s,
       ) &&
       (/\b(?:completed|completion|graduation|batch)\b/i.test(s) ||
-        /^(?:education|degree|qualification)\s*[:\-]/i.test(s) ||
+        /^(?:education|degree|qualification)\s*[:-]/i.test(s) ||
         /[|(,–—]\s*\d{4}\)?$/.test(s) ||
         /^\d{4}$/.test(s) ||
         /\b(?:b\.?\s?tech|bca|mca|bba|mba|m\.?\s?tech|b\.?sc|m\.?sc|university|college)\b.{0,35}\s\d{4}\s*$/i.test(
@@ -108,7 +108,7 @@ function readSkills(text: string) {
         }
       }
     } else if (
-      !/^(?:https?:|(?:name|role|position|subject|from|to|phone|email|college|university|education|degree|duration)\s*[:\-])/i.test(
+      !/^(?:https?:|(?:name|role|position|subject|from|to|phone|email|college|university|education|degree|duration)\s*[:-])/i.test(
         s,
       )
     ) {

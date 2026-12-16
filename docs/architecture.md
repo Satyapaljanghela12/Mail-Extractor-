@@ -104,7 +104,7 @@ erDiagram
   }
 ```
 
-Mailbox identity is a logical reference to a hashed account and folder. The database enforces unique mailbox/epoch/UID and mailbox/SHA-256 pairs, one job per email and one application per candidate/role key. The complete schema lives in [schema.prisma](../prisma/schema.prisma).
+Mailbox identity is a logical reference to a hashed account and folder. The database enforces unique mailbox/epoch/UID and mailbox/SHA-256 pairs, one job per email and one application per candidate/role key. The complete schema lives in [schema.prisma](../backend/prisma/schema.prisma).
 
 ## Processing and recovery
 

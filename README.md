@@ -2,18 +2,22 @@
 
 The **Foundryy applicant inbox** lets Super Admins read application emails, preserve original files, review structured profiles, track hiring stages and retry extractions.
 
-[Architecture and ER diagrams](docs/architecture.md) · [REST and events](docs/api.md) · [Staging guide](docs/staging.md) · [Synthetic examples](samples)
+[Backend](backend/README.md) · [Frontend](frontend/README.md) · [Architecture](docs/architecture.md) · [REST and events](docs/api.md) · [Staging](docs/staging.md) · [Examples](backend/samples)
 
 ![Applications from a synthetic mailbox](docs/dashboard.png)
 
 ## Run locally
+
+The API, listener, worker, database migrations and sample files live in `backend/`. The Next.js dashboard lives in `frontend/`. Each directory has an independent package manifest, lockfile and `node_modules/`. The root package provides shortcuts and has no dependencies. Either folder can be copied and built separately.
+
+If upgrading an existing checkout, stop the old processes first. Move the previous `.env` into `backend/`. For the local demo, move the stopped database directory, stored objects and inbox from `.local/` to `backend/.local/` before starting the services. Preserve the database credentials and skip seeding an existing database.
 
 Use Node.js 22.21 or a compatible newer LTS, npm, and a regular user account. The development server uses ports 3000 and 4310. Embedded PostgreSQL 17 listens on 127.0.0.1 port 55439. Docker and cloud accounts are optional. Run commands from the repository root.
 
 1. Install packages, generate local credentials and start the persistent development database in one terminal.
 
    ```sh
-   npm ci
+   npm run install:all
    npm run setup
    npm run generate
    npm run db
@@ -27,13 +31,13 @@ Use Node.js 22.21 or a compatible newer LTS, npm, and a regular user account. Th
    npm run dev
    ```
 
-3. Open [the dashboard](http://127.0.0.1:3000) using the exact host shown here. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the generated `.env`. Setup leaves an existing file untouched. Keep that file private. Use the same database password for subsequent starts.
+3. Open [the dashboard](http://127.0.0.1:3000) using the exact host shown here. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`. Setup leaves an existing file untouched. The frontend only needs the API origin, which defaults to `http://127.0.0.1:4310`.
 
 4. Open Aarav Mehta for the PDF preview or Priya Sharma for DOCX. Review Kabir Rao's missing number or Meera Iyer's unsupported attachment. Use the profile drawer to inspect the original, edit fields or mark a review complete. A candidate edit applies across that person's roles.
 
-5. For a live demo, leave the dashboard open and run `npm run browser -- --delivery` with Chrome installed. Each run adds a synthetic message. Alternatively, place a new RFC 822 message in `.local/inbox` using the next unused integer filename, such as `101.eml` on a fresh database. Use a higher number than every prior UID. Finish writing the file before renaming it into the inbox. Exact copies are skipped. The development listener checks for additions about every five seconds.
+5. For a live demo, leave the dashboard open and run `npm run browser -- --delivery` with Chrome installed. Each run adds a synthetic message. Alternatively, place a new RFC 822 message in `backend/.local/inbox` using the next unused integer filename, such as `101.eml` on a fresh database. Use a higher number than every prior UID. Finish writing the file before renaming it into the inbox. Exact copies are skipped. The development listener checks for additions about every five seconds.
 
-Stop the foreground processes with Ctrl+C. Start the database again with `npm run db` and use `npm run dev` to resume. The database, objects, logs, generated test certificates and development inbox live under ignored `.local/`. Use a separate database and prefix for each test environment.
+Stop the foreground processes with Ctrl+C. Start the database again with `npm run db` and use `npm run dev` to resume. The database, objects, generated test certificates and inbox live in `backend/.local/`. The Windows helper logs and browser screenshots live in `.local/`.
 
 ### Windows built demo
 
@@ -43,11 +47,11 @@ After setup, migration and seeding, stop the foreground processes. Run `npm run 
 
 | Command | What it checks |
 |---|---|
-| `npm run lint` | ESLint and TypeScript across the UI, services, scripts and tests |
+| `npm run lint` | ESLint and TypeScript for each package |
 | `npm test` | Creates a uniquely named disposable local database, deploys all migrations, runs integration tests and drops only that database |
-| `npm run build` | Regenerates Prisma Client and compiles the optimized Next.js app |
+| `npm run build` | Generates Prisma Client, compiles the backend, and builds Next.js |
 | `npm run browser` | Uses installed Chrome against the running seeded demo to check login, events, search, preview, email, editing controls, navigation and responsive rendering |
-| `npm audit` | Checks the resolved dependency tree |
+| `npm audit` inside each package | Checks its resolved dependency tree |
 
 Run the database before tests. The TLS protocol test requires OpenSSL on PATH or Git for Windows with its bundled OpenSSL. It uses a loopback IMAP fixture with a temporary local trust root scoped to the listener child process. It checks IDLE, EXAMINE, BODY.PEEK, disconnect recovery and the transition to polling. The remaining tests cover parsing, accurate nulls, invalid model output, duplicate sources, multiple roles, concurrent claims and retries, manual corrections, file authorization and commit-only events.
 
@@ -61,7 +65,7 @@ Click **Pass-out year** to sort by graduation year. A dash indicates a missing y
 
 ### Resume storage and position filters
 
-The primary file store for AWS deployments is a private S3 bucket. The local demo uses the same keys in `.local/objects/`. See [how resume storage works](docs/architecture.md#resume-storage).
+The primary file store for AWS deployments is a private S3 bucket. The local demo uses the same keys in `backend/.local/objects/`. See [how resume storage works](docs/architecture.md#resume-storage).
 
 Run `npm run migrate`, regenerate Prisma Client and run `npm run backfill` once on existing installations. The backfill reads stored email text and parsed documents. It keeps manual corrections. A missing pass-out year stays blank. Each skills category uses email content first and falls back to resume text when that category is missing.
 
@@ -69,12 +73,12 @@ Selecting a position orders applications by the number of distinct matching skil
 
 | Process | Source | Responsibility |
 |---|---|---|
-| Next.js | `app/`, `components/` | Tailwind, shadcn-style Radix controls and TanStack Table. Same-origin API requests and EventSource. |
-| Fastify | `server/api.ts` | Signed admin sessions, Zod validation, API documentation, streaming updates and downloads |
-| Listener | `server/listener.ts`, `server/intake.ts` | Read-only mailbox connection, reconnect, recovery sync and capture |
-| Worker | `server/worker.ts`, `server/extract.ts`, `server/document.mjs` | PostgreSQL queue, MailParser, PDF and DOCX extraction, optional Bedrock Converse and profile matching |
-| Storage | `server/storage.ts` | Local private files or S3 with server-side encryption |
-| Persistence | `prisma/` | Relational schema, constraints, queue timestamps and notification triggers |
+| Next.js | `frontend/app/`, `frontend/components/` | Tailwind, shadcn-style Radix controls and TanStack Table. Same-origin API requests and EventSource. |
+| Fastify | `backend/server/api.ts` | Signed admin sessions, Zod validation, API documentation, streaming updates and downloads |
+| Listener | `backend/server/listener.ts`, `backend/server/intake.ts` | Read-only mailbox connection, reconnect, recovery sync and capture |
+| Worker | `backend/server/worker.ts`, `backend/server/extract.ts`, `backend/server/document.mjs` | PostgreSQL queue, MailParser, PDF and DOCX extraction, optional Bedrock Converse and profile matching |
+| Storage | `backend/server/storage.ts` | Local private files or S3 with server-side encryption |
+| Persistence | `backend/prisma/` | Relational schema, constraints, queue timestamps and notification triggers |
 
 ### Matching and review rules
 

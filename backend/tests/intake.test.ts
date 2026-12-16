@@ -45,7 +45,9 @@ const batch = (...messages: Buffer[]): Source => ({
   read: async (uid) => ({ data: messages[uid - 1], date: new Date() }),
 })
 const drain = async () => {
-  while (await work()) {}
+  while (await work()) {
+    // Each call processes one available job.
+  }
 }
 const app = build()
 after(async () => {
@@ -385,6 +387,23 @@ test('position sort spans pages and custom criteria, ignoring pass-out years', a
   assert.equal((await edit('2020')).statusCode, 200)
   assert.equal((await page('criteria=Vue')).candidate.passoutYear, '2020')
   assert.equal((await page('page=1')).candidate.name, 'Third Example')
+  const url = '/api/v1/applications/' + first.id
+  const groups = {
+    Frontend: 'React.js, CSS',
+    Backend: 'Custom API',
+    Database: 'Postgres',
+    Production: '',
+    Other: '',
+  }
+  const patch = (skills: object) =>
+    api.inject({ method: 'PATCH', url, cookies, payload: { skills } })
+  assert.equal((await patch({ Frontend: 'React' })).statusCode, 400)
+  assert.equal((await patch(groups)).statusCode, 200)
+  const { candidate } = (await api.inject({ url, cookies })).json()
+  assert.deepEqual(candidate.skillList, ['React', 'CSS', 'Custom API', 'PostgreSQL'])
+  assert.deepEqual(candidate.skillGroups.Backend, ['Custom API'])
+  assert.deepEqual(candidate.skillGroups.Database, ['PostgreSQL'])
+  assert.deepEqual((await page('page=1')).candidate.skillGroups, candidate.skillGroups)
 })
 import { protocolTest } from './imap'
 protocolTest()

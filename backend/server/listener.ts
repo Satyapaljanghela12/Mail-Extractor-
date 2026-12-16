@@ -117,4 +117,4 @@ export async function listen() {
     backoff = Math.min(backoff * 2, 60000)
   }
 }
-if (process.argv[1]?.endsWith('listener.ts')) void listen()
+if (require.main === module) void listen()

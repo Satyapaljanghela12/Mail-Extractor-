@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
 const secret = () => randomBytes(32).toString('hex')
+fs.mkdirSync('.local', { recursive: true })
 if (!fs.existsSync('.env')) {
   fs.writeFileSync(
     '.env',

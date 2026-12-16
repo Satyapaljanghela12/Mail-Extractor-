@@ -36,7 +36,9 @@ import {
 } from 'lucide-react'
 import {
   api,
+  applicationStatuses,
   base,
+  categories,
   date,
   initials,
   label,
@@ -47,7 +49,6 @@ import {
   type Sync,
 } from './data'
 import { Profile } from './profile'
-import { grouped, categories, skillTokens } from '../shared/skills'
 import { Button } from '../components/ui'
 
 function Logo() {
@@ -189,7 +190,7 @@ const tableCols: ColumnDef<Person>[] = [
     id: 'skills',
     header: 'Skills',
     cell: ({ row }) => {
-      const skills = skillTokens(row.original.candidate.skills)
+      const skills = row.original.candidate.skillList
       return skills.length ? (
         <div className="skill-chips" title={skills.join(', ')}>
           <span className="chip">{skills[0]}</span>
@@ -210,14 +211,6 @@ const tableCols: ColumnDef<Person>[] = [
   { id: 'stage', header: 'Status' },
 ]
 type ApplicationStatus = Person['stage']
-const applicationStatuses: ApplicationStatus[] = [
-  'New',
-  'Reviewing',
-  'Shortlisted',
-  'Interview',
-  'Hired',
-  'Rejected',
-]
 type UpdateStatus = (id: string, status: ApplicationStatus) => Promise<void>
 
 function StatusSelect({ item, update }: { item: Person; update: UpdateStatus }) {
@@ -403,7 +396,7 @@ function csv(rows: Person[]) {
       a.candidate.education,
       a.candidate.college,
       a.candidate.passoutYear,
-      ...categories.map((k) => grouped(a.candidate.skills)[k].join(', ')),
+      ...categories.map((k) => a.candidate.skillGroups[k].join(', ')),
       a.matched?.join(', '),
       a.candidate.duration,
       date(a.receivedAt),

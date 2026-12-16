@@ -63,7 +63,9 @@ async function seed() {
       data: await readFile('.local/inbox/' + uid + '.eml'),
     }),
   })
-  while (await work()) {}
+  while (await work()) {
+    // Process queued demo messages until the queue is empty.
+  }
   console.log(await db.job.groupBy({ by: ['status'], _count: true }))
 }
 seed().finally(() => db.$disconnect())
