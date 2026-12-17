@@ -534,3 +534,21 @@ test('screen notifications, generic attachments and genuine resume submissions',
   assert.ok(check('Hello', 'I am applying for a developer position'))
   assert.ok(check('Fwd: CV', '', ['document.docx']))
 })
+test('a unique resume contact survives a different sender and body address', async () => {
+  const address = 'candidate+work@example.test'
+  const attachment = await pdf(['Email: ' + address])
+  await scan(
+    batch(
+      eml('Different Sender', 'Developer', 'Contact: other@example.test', [['resume.pdf', attachment]]),
+    ),
+    'resumeContact',
+  )
+  await drain()
+  const mail = await db.email.findFirstOrThrow({
+    where: { mailbox: 'resumeContact' },
+    include: { application: { include: { candidate: true } } },
+  })
+  assert.equal(mail.application?.candidate.email, address)
+  assert.ok(mail.flags.includes('Conflicting email'))
+  assert.ok(!mail.flags.includes('Missing email'))
+})

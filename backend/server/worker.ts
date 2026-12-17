@@ -69,6 +69,16 @@ async function commit(job: Taken, result: Awaited<ReturnType<typeof extract>>) {
       else {
         await tx.$queryRaw`SELECT id FROM "Candidate" WHERE id=${person.id} FOR UPDATE`
         person = await tx.candidate.findUniqueOrThrow({ where: { id: person.id } })
+        if (candidate.email && !person.email && !person.locked.includes('email')) {
+          const owner = await tx.candidate.findUnique({
+            where: { email: candidate.email },
+            select: { id: true },
+          })
+          if (owner) {
+            candidate.email = null
+            flags.push('Resume email already belongs to another candidate')
+          }
+        }
         const changes: Prisma.CandidateUpdateInput = {}
         for (const k of Object.keys(candidate) as (keyof typeof candidate)[]) {
           if (person.locked.includes(k) || !candidate[k]) continue

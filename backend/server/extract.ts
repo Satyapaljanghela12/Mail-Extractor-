@@ -33,6 +33,20 @@ const blank = () => profile.parse(Object.fromEntries(fields.map((k) => [k, null]
 const clean = (s: string) => s.replace(/\0/g, '').trim()
 const normalized = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 const emailPattern = /[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi
+export function contactAddresses(text: string) {
+  return [
+    ...new Set(
+      (
+        text
+          .replace(/[\u200b\u00ad\ufeff]/g, '')
+          .replace(/[ \t]*@[ \t]*/g, '@')
+          .match(emailPattern) || []
+      )
+        .map((a) => a.toLowerCase())
+        .filter((a) => profile.shape.email.safeParse(a).success),
+    ),
+  ]
+}
 export function parseText(text: string, flags: Set<string>) {
   const p = blank()
   const labels = {
@@ -55,13 +69,7 @@ export function parseText(text: string, flags: Set<string>) {
     if (new Set(values.map(normalized)).size > 1) flags.add('Conflicting ' + k)
     p[k] = values[0] || null
   }
-  const addresses = [
-    ...new Set(
-      (text.match(emailPattern) || [])
-        .map((a) => a.toLowerCase())
-        .filter((a) => profile.shape.email.safeParse(a).success),
-    ),
-  ]
+  const addresses = contactAddresses(text)
   if (addresses.length > 1) flags.add('Conflicting email')
   else p.email = addresses[0] || null
   p.phone ??=
@@ -366,7 +374,10 @@ export async function extract(data: Buffer, key: string) {
       }
     }
   }
-  if (flags.has('Conflicting email')) p.email = null
+  // Retain the resume contact even if the message was sent from another account.
+  const contacts = contactAddresses(docs.join('\n'))
+  if (contacts.length === 1) p.email = contacts[0]
+  else if (flags.has('Conflicting email')) p.email = null
   for (const k of ['name', 'email', 'role', 'education', 'skills', 'phone'] as Field[])
     if (!p[k]) flags.add('Missing ' + k)
   // Persist the original bytes after analysis and before committing the job.
