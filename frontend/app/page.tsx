@@ -426,6 +426,20 @@ const defaults = {
   today: false,
 }
 export default function Page() {
+  if (process.env.NEXT_PUBLIC_INTAKE_READY === '0')
+    return (
+      <main className="login">
+        <div className="bg-white p-8 rounded-xl shadow-sm">
+          <Logo />
+          <h1>Recruitment dashboard</h1>
+          <p>Sign-in is unavailable while the server is being configured.</p>
+        </div>
+      </main>
+    )
+  return <Dashboard />
+}
+
+function Dashboard() {
   const [session, auth] = useState<boolean | null>(null)
   const [sync, setSync] = useState<Sync>()
   const [stats, setStats] = useState<Stats>()

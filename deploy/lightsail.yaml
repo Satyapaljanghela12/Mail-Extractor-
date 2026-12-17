@@ -1,0 +1,69 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Foundryy API server with static IPv4 and private Lightsail PostgreSQL
+Parameters:
+  ResourcePrefix:
+    Type: String
+    Default: foundryy-intake
+    AllowedPattern: '[a-z][a-z0-9-]{2,34}[a-z0-9]'
+  ServerBundle:
+    Type: String
+    Description: Approved Linux Lightsail bundle ID with public IPv4
+    MinLength: 1
+  PostgresBlueprint:
+    Type: String
+    Description: Active Lightsail PostgreSQL blueprint in the selected region
+    AllowedPattern: 'postgres_[0-9_]+'
+  PostgresBundle:
+    Type: String
+    Description: Lightsail managed database bundle ID
+    MinLength: 1
+  SshKeyName:
+    Type: String
+    Description: Name of an existing Lightsail key pair in this region
+    MinLength: 1
+  SshSource:
+    Type: String
+    Description: Administrator or VPN public IPv4 address in CIDR notation ending in /32
+    AllowedPattern: '([0-9]{1,3}\.){3}[0-9]{1,3}/32'
+Resources:
+  Postgres:
+    Type: AWS::Lightsail::Database
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RelationalDatabaseName: !Sub '${ResourcePrefix}-db'
+      RelationalDatabaseBlueprintId: !Ref PostgresBlueprint
+      RelationalDatabaseBundleId: !Ref PostgresBundle
+      MasterDatabaseName: foundryy
+      MasterUsername: intakeadmin
+      BackupRetention: true
+      PubliclyAccessible: false
+  ApiServer:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: !Sub '${ResourcePrefix}-api'
+      BlueprintId: ubuntu_24_04
+      BundleId: !Ref ServerBundle
+      KeyPairName: !Ref SshKeyName
+      Networking:
+        Ports:
+          - Protocol: tcp
+            FromPort: 22
+            ToPort: 22
+            Cidrs: [!Ref SshSource]
+          - Protocol: tcp
+            FromPort: 80
+            ToPort: 80
+            Cidrs: [0.0.0.0/0]
+          - Protocol: tcp
+            FromPort: 443
+            ToPort: 443
+            Cidrs: [0.0.0.0/0]
+  ApiAddress:
+    Type: AWS::Lightsail::StaticIp
+    Properties:
+      StaticIpName: !Sub '${ResourcePrefix}-ip'
+      AttachedTo: !Ref ApiServer
+Outputs:
+  ApiIPv4:
+    Value: !GetAtt ApiAddress.IpAddress
