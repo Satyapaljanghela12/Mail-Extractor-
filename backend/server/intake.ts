@@ -1,3 +1,4 @@
+import { recruitmentMail } from './recruitment'
 import { db, env, hash, mailbox, maxMail } from './config'
 import { put } from './storage'
 export interface Source {
@@ -14,6 +15,10 @@ export async function scan(source: Source, id = mailbox) {
   for (const uid of uids) {
     const { data, date } = await source.read(uid)
     if (data && data.length > maxMail) throw Error('Message exceeds limit')
+    if (data && !(await recruitmentMail(data))) {
+      await db.mailbox.updateMany({ where: { id, epoch, cursor: { lt: uid } }, data: { cursor: uid } })
+      continue
+    }
     const digest = data ? hash(data) : hash(id + '/' + epoch + '/' + uid)
     const key = data ? env.INTAKE_PREFIX + '/' + id + '/' + digest + '/original.eml' : null
     const unique = { mailbox_hash: { mailbox: id, hash: digest } }

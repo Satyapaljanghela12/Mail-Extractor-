@@ -1,3 +1,4 @@
+import { visibleApplication, visibleEmail } from './recruitment'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import rate from '@fastify/rate-limit'
@@ -179,14 +180,14 @@ export async function build() {
   })
   app.get(base + '/overview', async () => {
     const [total, today, review, counts, roles] = await Promise.all([
-      db.application.count(),
-      db.application.count({ where: { receivedAt: { gte: startOfDay() } } }),
-      db.application.count({ where: { status: 'Partial' } }),
-      db.job.groupBy({ by: ['status'], _count: true }),
+      db.application.count({ where: visibleApplication }),
+      db.application.count({ where: { ...visibleApplication, receivedAt: { gte: startOfDay() } } }),
+      db.application.count({ where: { ...visibleApplication, status: 'Partial' } }),
+      db.job.groupBy({ where: { email: visibleEmail }, by: ['status'], _count: true }),
       db.application.findMany({
         distinct: ['role'],
         select: { role: true },
-        where: { role: { not: null } },
+        where: { ...visibleApplication, role: { not: null } },
         orderBy: { role: 'asc' },
       }),
     ])
@@ -217,6 +218,7 @@ export async function build() {
         matched: criteria.length ? matches(currentSkills(a), criteria) : undefined,
       })
       const where: Prisma.ApplicationWhereInput = {
+        ...visibleApplication,
         status,
         stage,
         role,
@@ -302,10 +304,12 @@ export async function build() {
   app.get(base + '/applications/:id', { schema: { params } }, async ({ params }) =>
     visible(
       await db.application.findUniqueOrThrow({
-        where: params,
+        where: { ...params, ...visibleApplication },
         include: {
-          candidate: { include: { applications: { select: { id: true, role: true } } } },
-          emails: { select: emailSelect, orderBy: { receivedAt: 'desc' } },
+          candidate: {
+            include: { applications: { where: visibleApplication, select: { id: true, role: true } } },
+          },
+          emails: { where: visibleEmail, select: emailSelect, orderBy: { receivedAt: 'desc' } },
           edits: { orderBy: { at: 'desc' } },
         },
       }),
@@ -332,7 +336,7 @@ export async function build() {
     return db.$transaction(async (tx) => {
       const candidateId = isCandidate
         ? id
-        : (await tx.application.findUniqueOrThrow({ where: { id } })).candidateId
+        : (await tx.application.findUniqueOrThrow({ where: { id, ...visibleApplication } })).candidateId
       await tx.$queryRaw`SELECT id FROM "Candidate" WHERE id=${candidateId} FOR UPDATE`
       const person = await tx.candidate.findUniqueOrThrow({ where: { id: candidateId } })
       const { role, reviewed, stage, ...values } = data
@@ -390,7 +394,7 @@ export async function build() {
     { schema: { params, querystring: z.strictObject({ raw: z.enum(['1']).optional() }) } },
     async ({ params, query }, res) => {
       const e = await db.email.findUniqueOrThrow({
-        where: params,
+        where: { ...params, ...visibleEmail },
         select: {
           ...emailSelect,
           body: true,
@@ -412,7 +416,7 @@ export async function build() {
     base + '/attachments/:id',
     { schema: { params, querystring: z.strictObject({ preview: z.enum(['1']).optional() }) } },
     async ({ params, query }, res) => {
-      const f = await db.attachment.findUniqueOrThrow({ where: params })
+      const f = await db.attachment.findUniqueOrThrow({ where: { ...params, email: visibleEmail } })
       if (query.preview) return { text: f.preview, issue: f.issue }
       res
         .header('Content-Security-Policy', "default-src 'none'; sandbox")
@@ -425,6 +429,7 @@ export async function build() {
     { schema: { querystring: jobs } },
     async ({ query: { page, size, status, q } }) => {
       const where: Prisma.JobWhereInput = {
+        AND: { email: visibleEmail },
         status,
         ...(q
           ? {
@@ -471,7 +476,11 @@ export async function build() {
   )
   app.post(base + '/jobs/:id/retry', { schema: { params } }, async ({ params }) => {
     const result = await db.job.updateMany({
-      where: { id: params.id, status: { in: ['Failed', 'Partial'] }, email: { key: { not: null } } },
+      where: {
+        id: params.id,
+        status: { in: ['Failed', 'Partial'] },
+        email: { ...visibleEmail, key: { not: null } },
+      },
       data: { status: 'Pending', cycle: 0, availableAt: new Date() },
     })
     if (!result.count) throw fail(409, 'Job cannot be retried')

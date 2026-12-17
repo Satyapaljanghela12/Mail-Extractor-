@@ -1,3 +1,4 @@
+import { excluded, recruitmentMail } from './recruitment'
 import { randomUUID } from 'node:crypto'
 import { Job, Prisma } from '@prisma/client'
 import { db, env, delay, log, hash } from './config'
@@ -9,7 +10,7 @@ export async function claim() {
   return db.$transaction(async (tx) => {
     const [old] = await tx.$queryRaw<
       Job[]
-    >`SELECT * FROM "Job" WHERE ("status"='Pending' AND "availableAt"<=now()) OR ("status"='Processing' AND lease<now()) ORDER BY "availableAt" LIMIT 1 FOR UPDATE SKIP LOCKED`
+    >`SELECT * FROM "Job" WHERE NOT EXISTS (SELECT 1 FROM "Email" e WHERE e.id="Job"."emailId" AND ${excluded}=ANY(e.flags)) AND (("status"='Pending' AND "availableAt"<=now()) OR ("status"='Processing' AND lease<now())) ORDER BY "availableAt" LIMIT 1 FOR UPDATE SKIP LOCKED`
     if (!old) return
     if (old.cycle >= env.MAX_TRIES) {
       await tx.job.update({
@@ -149,6 +150,18 @@ export async function work() {
   try {
     const source = await get(job.email.key!)
     if (hash(source) !== job.email.hash) throw Error()
+    if (!(await recruitmentMail(source))) {
+      await db.job.update({
+        where: { id: job.id, token: job.token },
+        data: {
+          token: null,
+          lease: null,
+          status: 'Processed',
+          email: { update: { flags: { push: excluded } } },
+        },
+      })
+      return true
+    }
     await commit(job, await extract(source, job.email.key!))
   } catch (error) {
     const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : 'SOURCE_OR_PARSER'

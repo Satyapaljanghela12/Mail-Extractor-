@@ -54,3 +54,9 @@ For xAI Grok set `AI_PROVIDER=grok` with `XAI_API_KEY` and `GROK_MODEL`. The wor
 Switch to `AI_PROVIDER=bedrock` with a Converse-compatible `BEDROCK_MODEL` and appropriate AWS permissions when ready. Use `AI_PROVIDER=off` for rules alone. Restart processes after changing settings. The worker calls one provider per eligible message, checks suggestions against the source and flags model additions for review. Failures retain rule-based fields and use the existing retry policy. No provider automatically hands documents to another provider.
 
 Set `ROLE_SKILLS_JSON` to a JSON object mapping position titles to comma-separated required skills. The default is empty. Unconfigured positions use newest first. Skills from the email and attachments share a single list. The API accepts manual corrections as a comma-separated string.
+
+## Recruitment screening
+
+The listener checks sender, subject, body and attachment names in memory before saving an email or queuing extraction. A skipped UID advances the mailbox cursor. No S3 upload or model call is made for skipped messages. Oversized mail still has a processing error entry. The worker also checks previously queued messages before extraction. These rules can miss unconventional applications. For reliable testing use a subject like `Application for Cloud Engineer` or a filename like `Jane-CV.pdf`. To retry a skipped message, resend it with a clearer subject so it receives a new UID.
+
+For earlier imports stop the listener and worker, build the backend, and run `node dist/server/screen.js --preview` from `backend/`. Use `--apply` to hide unrelated messages in the configured mailbox or `--restore` to undo exclusions there. Screening preserves edited applications and applications past the New stage. Stored originals, S3 objects and previously extracted data remain in place.

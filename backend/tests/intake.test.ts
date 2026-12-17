@@ -500,3 +500,37 @@ test('Groq requests strict applicant facts and rejects unsupported skills', asyn
 })
 import { protocolTest } from './imap'
 protocolTest()
+import { isApplication, excluded, visibleApplication } from '../server/recruitment'
+test('skip unrelated inbox messages before capture and advance past skipped UIDs', async () => {
+  const reject = Buffer.from(
+    'From: GoDaddy <godaddy@titan.email>\r\nSubject: Welcome to your email\r\n\r\nAccount ready',
+  )
+  const id = 'mixed-mail'
+  const source = batch(reject, eml('Test Person', 'Engineer', 'I am applying for the position'), reject)
+  await scan(source, id)
+  await scan(source, id)
+  assert.equal((await db.mailbox.findUniqueOrThrow({ where: { id } })).cursor, 3n)
+  assert.equal(await db.email.count({ where: { mailbox: id } }), 1)
+  assert.equal(await db.job.count({ where: { email: { mailbox: id } } }), 1)
+  await drain()
+  const mail = await db.email.findFirstOrThrow({ where: { mailbox: id } })
+  assert.ok(mail.applicationId)
+  await db.email.update({ where: { id: mail.id }, data: { flags: { push: excluded } } })
+  assert.equal(
+    await db.application.count({ where: { id: mail.applicationId, ...visibleApplication } }),
+    0,
+  )
+})
+test('screen notifications, generic attachments and genuine resume submissions', () => {
+  const check = (title: string, body = '', files: string[] = [], from = 'person@example.org') =>
+    isApplication(title, body, files, from)
+  assert.equal(check('Welcome to Certbot', 'Thanks for subscribing', [], 'no-reply@eff.org'), false)
+  assert.equal(check('Invoice', 'Please see attached', ['invoice.pdf']), false)
+  assert.equal(check('Hello', 'Just testing'), false)
+  assert.equal(check('Application for leave', 'Tomorrow'), false)
+  assert.equal(check('Job alert', 'Apply for a job', ['cv.pdf']), false)
+  assert.ok(check('Hello', '', ['Pankaj_Resume.pdf']))
+  assert.ok(check('Application for Cloud Engineer'))
+  assert.ok(check('Hello', 'I am applying for a developer position'))
+  assert.ok(check('Fwd: CV', '', ['document.docx']))
+})
