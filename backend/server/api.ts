@@ -24,11 +24,36 @@ type SkillSource = {
 }
 const currentSkills = (a: SkillSource) =>
   a.candidate.locked.includes('skills') ? a.candidate.skills : a.submittedSkills
-function visible<T extends SkillSource>(a: T) {
+const conflict = 'Resume email already belongs to another candidate'
+const contactFilter = { ...visibleEmail, flags: { has: conflict } }
+const listInclude = {
+  candidate: true,
+  emails: { where: contactFilter, select: { extracted: true, flags: true } },
+} satisfies Prisma.ApplicationInclude
+function visible<
+  T extends SkillSource & {
+    candidate: { email: string | null }
+    emails: { extracted: Prisma.JsonValue; flags: string[] }[]
+  },
+>(a: T) {
+  const contacts = new Set<string>()
+  if (!a.candidate.email && !a.candidate.locked.includes('email')) {
+    for (const m of a.emails) {
+      if (!m.flags.includes(conflict)) continue
+      const parsed = z.object({ email: z.email() }).safeParse(m.extracted)
+      if (parsed.success) contacts.add(parsed.data.email)
+    }
+  }
+
   const { submittedSkills, ...rest } = a
   const skills = currentSkills({ submittedSkills, candidate: rest.candidate })
   return {
     ...rest,
+    submittedEmail: contacts.size === 1 ? [...contacts][0] : null,
+    emails: a.emails.map(({ extracted, ...message }) => {
+      void extracted
+      return message
+    }),
     candidate: {
       ...a.candidate,
       skills: skillTokens(skills).join(', ') || null,
@@ -213,10 +238,11 @@ export async function build() {
           : skillTokens(env.ROLE_SKILLS_JSON.get(role.toLowerCase()) ?? '')
         : []
       if (criteria.length > 30) throw fail(400, 'Use up to 30 skills')
-      const describe = (a: Prisma.ApplicationGetPayload<{ include: { candidate: true } }>) => ({
-        ...visible(a),
-        matched: criteria.length ? matches(currentSkills(a), criteria) : undefined,
-      })
+      const describe = (a: Prisma.ApplicationGetPayload<{ include: typeof listInclude }>) => {
+        const { emails, ...row } = visible(a)
+        void emails
+        return { ...row, matched: criteria.length ? matches(currentSkills(a), criteria) : undefined }
+      }
       const where: Prisma.ApplicationWhereInput = {
         ...visibleApplication,
         status,
@@ -227,6 +253,15 @@ export async function build() {
           ? {
               OR: [
                 { role: { contains: q, mode: 'insensitive' } },
+                {
+                  candidate: { email: null, NOT: { locked: { has: 'email' } } },
+                  emails: {
+                    some: {
+                      ...contactFilter,
+                      extracted: { path: ['email'], string_contains: q, mode: 'insensitive' },
+                    },
+                  },
+                },
                 {
                   submittedSkills: { contains: q, mode: 'insensitive' },
                   candidate: { NOT: { locked: { has: 'skills' } } },
@@ -267,7 +302,7 @@ export async function build() {
             const ids = ordered.slice((page - 1) * size, page * size).map((a) => a.id)
             const rows = await tx.application.findMany({
               where: { id: { in: ids } },
-              include: { candidate: true },
+              include: listInclude,
             })
             return {
               total: fields.length,
@@ -288,7 +323,7 @@ export async function build() {
         db.application.count({ where }),
         db.application.findMany({
           where,
-          include: { candidate: true },
+          include: listInclude,
           orderBy: [
             orderBy,
             ...(sort === 'stage' || sort === 'passoutYear' ? [{ receivedAt: 'desc' as const }] : []),
@@ -309,7 +344,11 @@ export async function build() {
           candidate: {
             include: { applications: { where: visibleApplication, select: { id: true, role: true } } },
           },
-          emails: { where: visibleEmail, select: emailSelect, orderBy: { receivedAt: 'desc' } },
+          emails: {
+            where: visibleEmail,
+            select: { ...emailSelect, extracted: true },
+            orderBy: { receivedAt: 'desc' },
+          },
           edits: { orderBy: { at: 'desc' } },
         },
       }),

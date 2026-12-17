@@ -260,7 +260,12 @@ export function Profile({
                           inputMode={k === 'passoutYear' ? 'numeric' : undefined}
                         />
                       ) : (
-                        <strong>{v || '—'}</strong>
+                        <strong>
+                          {v ||
+                            (k === 'email' && item.submittedEmail
+                              ? item.submittedEmail + ' (submitted, pending review)'
+                              : '—')}
+                        </strong>
                       )}
                     </label>
                   )

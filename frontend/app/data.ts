@@ -24,6 +24,7 @@ type Candidate = {
 type Application = { id: string; role: string | null }
 export type Person = Application & {
   candidate: Candidate
+  submittedEmail?: string | null
   receivedAt: string
   status: Status
   stage: (typeof applicationStatuses)[number]

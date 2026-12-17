@@ -552,3 +552,37 @@ test('a unique resume contact survives a different sender and body address', asy
   assert.ok(mail.flags.includes('Conflicting email'))
   assert.ok(!mail.flags.includes('Missing email'))
 })
+test('a conflicting submitted email is searchable without merging candidates', async () => {
+  const source = await db.email.findFirstOrThrow({
+    where: { mailbox: 'resumeContact' },
+    include: { application: true },
+  })
+  const id = source.applicationId!
+  await db.candidate.update({ where: { id: source.application!.candidateId }, data: { email: null } })
+  await db.candidate.create({ data: { email: 'candidate+work@example.test' } })
+  await db.job.update({ where: { emailId: source.id }, data: { status: 'Pending', cycle: 0 } })
+  await drain()
+  const api = await app
+  const auth = await api.inject({
+    method: 'POST',
+    url: '/api/v1/login',
+    payload: { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD },
+  })
+  const cookies = { admin: auth.cookies[0].value }
+  for (const suffix of [
+    '?q=candidate%2Bwork',
+    '?status=Partial&q=candidate%2Bwork',
+    '?role=Developer&q=candidate%2Bwork',
+    '/' + id,
+  ]) {
+    const res = await api.inject({ url: '/api/v1/applications' + suffix, cookies })
+    assert.equal(res.statusCode, 200, res.body)
+    const data = res.json()
+    const row = data.items ? data.items[0] : data
+    assert.equal(row.id, id)
+    assert.equal(row.candidate.email, null)
+    assert.equal(row.submittedEmail, 'candidate+work@example.test')
+    if (data.items) assert.equal(row.emails, undefined)
+    else assert.equal(row.emails[0].extracted, undefined)
+  }
+})

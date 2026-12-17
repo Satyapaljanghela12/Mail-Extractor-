@@ -136,7 +136,7 @@ const tableCols: ColumnDef<Person>[] = [
     header: 'Candidate',
     cell: ({
       row: {
-        original: { candidate: c },
+        original: { candidate: c, submittedEmail },
       },
     }) => (
       <div className="person">
@@ -145,7 +145,9 @@ const tableCols: ColumnDef<Person>[] = [
         </span>
         <div>
           <strong>{c.name || 'Unknown applicant'}</strong>
-          <small>{c.email || 'Email unavailable'}</small>
+          <small title={submittedEmail ? 'Submitted address pending review' : undefined}>
+            {c.email || submittedEmail || 'Email unavailable'}
+          </small>
         </div>
       </div>
     ),
