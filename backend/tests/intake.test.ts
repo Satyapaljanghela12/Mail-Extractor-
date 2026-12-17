@@ -5,7 +5,7 @@ import { db, env } from '../server/config'
 import { build } from '../server/api'
 import { work, claim } from '../server/worker'
 import { scan, Source } from '../server/intake'
-import { verifyAI } from '../server/extract'
+import { verifyAI, modelFacts, fields } from '../server/extract'
 import { pdf, docx, eml } from '../scripts/samples'
 import { get, put, uploadCommand } from '../server/storage'
 import { once } from 'node:events'
@@ -294,9 +294,9 @@ test('SSE delivers committed updates but ignores rollbacks', async () => {
   }
 })
 import { qualifications, institution } from '../server/education'
-import { grouped, criteriaFor, matches } from '../shared/skills'
+import { skillTokens, matches } from '../shared/skills'
 
-test('pass-out year requires education context and skills use per-group fallback', () => {
+test('pass-out year requires education context and skills merge across all sources', () => {
   const flags = new Set<string>()
   const values = qualifications(
     'Frontend - React, CSS\nYear of passing: 2025',
@@ -305,13 +305,7 @@ test('pass-out year requires education context and skills use per-group fallback
   )
   assert.equal(values.passoutYear, '2025')
   assert.ok(flags.has('Conflicting pass-out year'))
-  assert.deepEqual(grouped(values.skills), {
-    Frontend: ['React', 'CSS'],
-    Backend: ['Django'],
-    Database: ['PostgreSQL'],
-    Production: ['Docker'],
-    Other: ['Figma'],
-  })
+  assert.equal(values.skills, 'React, CSS, Angular, Django, PostgreSQL, Docker, Figma')
   assert.equal(
     qualifications('Phone: 2025550100\nHigh School 2019\nCompany 2021 - 2024', [], new Set())
       .passoutYear,
@@ -319,9 +313,7 @@ test('pass-out year requires education context and skills use per-group fallback
   )
   assert.equal(qualifications('Passout: 2024', [], new Set()).passoutYear, '2024')
   assert.equal(institution('I graduated from Example University in 2024.'), 'Example University')
-  assert.deepEqual(matches('React.js, React, Java, PostgreSQL', criteriaFor('Frontend Developer')), [
-    'React',
-  ])
+  assert.deepEqual(matches('React.js, React, Java, PostgreSQL', ['React']), ['React'])
 })
 test('PDF and DOCX fallbacks with no dates in the email', async () => {
   const docs = [
@@ -343,8 +335,10 @@ test('PDF and DOCX fallbacks with no dates in the email', async () => {
     const c = await db.candidate.findFirstOrThrow({ where: { name } })
     assert.equal(c.passoutYear, '2024')
     assert.equal(c.college, 'Example Institute')
-    assert.deepEqual(grouped(c.skills).Database, ['MySQL'])
-    assert.deepEqual(grouped(c.skills).Production, ['AWS', 'Docker'])
+    assert.equal(
+      c.skills,
+      (name === 'June Reed' ? 'React, ' : '') + 'Python, FastAPI, MySQL, AWS, Docker',
+    )
   }
 })
 test('position sort spans pages and custom criteria, ignoring pass-out years', async () => {
@@ -385,7 +379,7 @@ test('position sort spans pages and custom criteria, ignoring pass-out years', a
     })
   assert.equal((await edit('hello')).statusCode, 400)
   assert.equal((await edit('2020')).statusCode, 200)
-  assert.equal((await page('criteria=Vue')).candidate.passoutYear, '2020')
+  assert.equal((await page('criteria=Vue.js')).candidate.passoutYear, '2020')
   assert.equal((await page('page=1')).candidate.name, 'Third Example')
   const url = '/api/v1/applications/' + first.id
   const groups = {
@@ -395,15 +389,114 @@ test('position sort spans pages and custom criteria, ignoring pass-out years', a
     Production: '',
     Other: '',
   }
-  const patch = (skills: object) =>
-    api.inject({ method: 'PATCH', url, cookies, payload: { skills } })
+  const patch = (skills: object) => api.inject({ method: 'PATCH', url, cookies, payload: { skills } })
   assert.equal((await patch({ Frontend: 'React' })).statusCode, 400)
   assert.equal((await patch(groups)).statusCode, 200)
   const { candidate } = (await api.inject({ url, cookies })).json()
-  assert.deepEqual(candidate.skillList, ['React', 'CSS', 'Custom API', 'PostgreSQL'])
-  assert.deepEqual(candidate.skillGroups.Backend, ['Custom API'])
-  assert.deepEqual(candidate.skillGroups.Database, ['PostgreSQL'])
-  assert.deepEqual((await page('page=1')).candidate.skillGroups, candidate.skillGroups)
+  assert.deepEqual(candidate.skillList, ['React.js', 'CSS', 'Custom API', 'Postgres'])
+  assert.deepEqual((await page('page=1')).candidate.skillList, candidate.skillList)
+  assert.equal(
+    (await api.inject({ method: 'PATCH', url, cookies, payload: { skills: 'Q#, gleam, Deno' } }))
+      .statusCode,
+    200,
+  )
+  assert.deepEqual((await api.inject({ url, cookies })).json().candidate.skillList, [
+    'Q#',
+    'gleam',
+    'Deno',
+  ])
+})
+test('custom skills keep their spelling across both sources', () => {
+  assert.deepEqual(
+    skillTokens(
+      qualifications('I use Zig, Q# and Gleam.', ['Tools: zig, Nushell, CI/CD, C++, .NET'], new Set())
+        .skills,
+    ),
+    ['Zig', 'Q#', 'Gleam', 'Nushell', 'CI/CD', 'C++', '.NET'],
+  )
+})
+test('Grok sends a non-stored request and verifies skills individually', async (t) => {
+  const flags = new Set<string>()
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'https://api.x.ai/v1/responses')
+    const payload = JSON.parse(String(options.body))
+    assert.equal(payload.store, false)
+    assert.equal(payload.model, 'test-model')
+    return Response.json({
+      status: 'completed',
+      output: [
+        { type: 'reasoning' },
+        {
+          type: 'message',
+          content: [
+            {
+              type: 'output_text',
+              text: JSON.stringify({ skills: ['Gleam', 'C++', 'Java', 'Invented'], college: 'Unknown' }),
+            },
+          ],
+        },
+      ],
+    })
+  })
+  const settings = { provider: 'grok' as const, key: 'fake', model: 'test-model', region: 'test' }
+  const result = await modelFacts(
+    'I learnt Gleam. My stack includes JavaScript and C++.',
+    flags,
+    settings,
+  )
+  assert.equal(result.skills, 'Gleam, C++')
+  assert.equal(result.college, null)
+  assert.ok(flags.has('Unverified skills'))
+  mock.mock.mockImplementation(async () => new Response('', { status: 401 }))
+  await assert.rejects(modelFacts('Sample', flags, settings), /Grok request failed/)
+})
+test('Groq requests strict applicant facts and rejects unsupported skills', async (t) => {
+  const settings = { provider: 'groq' as const, key: 'fake-groq-key', model: 'openai/gpt-oss-120b' }
+  const flags = new Set<string>()
+  const source = 'I learned Gleam and C++ during my internship.'
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions')
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer fake-groq-key')
+    assert.equal(options.redirect, 'error')
+    const body = JSON.parse(String(options.body))
+    assert.equal(body.model, settings.model)
+    assert.equal(body.response_format.json_schema.strict, true)
+    assert.deepEqual(body.response_format.json_schema.schema.required, fields)
+    assert.equal(JSON.parse(body.messages[1].content).source, source)
+    return Response.json({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: {
+            content: JSON.stringify({
+              skills: ['Gleam', 'C++', 'Imaginary'],
+              college: 'Unknown University',
+            }),
+          },
+        },
+      ],
+    })
+  })
+  const result = await modelFacts(source, flags, settings)
+  assert.equal(result.skills, 'Gleam, C++')
+  assert.equal(result.college, null)
+  assert.ok(flags.has('Unverified skills'))
+  mock.mock.mockImplementation(
+    async () => new Response('sensitive error body', { status: 429, headers: { 'retry-after': '77' } }),
+  )
+  await assert.rejects(modelFacts(source, flags, settings), {
+    message: 'Groq request failed (429)',
+    retryMs: 77000,
+  })
+  mock.mock.mockImplementation(async () => new Response('sensitive error body', { status: 401 }))
+  await assert.rejects(modelFacts(source, flags, settings), {
+    message: 'Groq request failed (401)',
+    retryMs: 0,
+  })
+  mock.mock.mockImplementation(async () =>
+    Response.json({ choices: [{ finish_reason: 'length', message: { content: '{}' } }] }),
+  )
+  await assert.rejects(modelFacts(source, flags, settings), { name: 'ZodError' })
 })
 import { protocolTest } from './imap'
 protocolTest()

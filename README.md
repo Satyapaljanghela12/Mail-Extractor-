@@ -67,16 +67,16 @@ Click **Pass-out year** to sort by graduation year. A dash indicates a missing y
 
 The primary file store for AWS deployments is a private S3 bucket. The local demo uses the same keys in `backend/.local/objects/`. See [how resume storage works](docs/architecture.md#resume-storage).
 
-Run `npm run migrate`, regenerate Prisma Client and run `npm run backfill` once on existing installations. The backfill reads stored email text and parsed documents. It keeps manual corrections. A missing pass-out year stays blank. Each skills category uses email content first and falls back to resume text when that category is missing.
+Run `npm run migrate`, regenerate Prisma Client and run `npm run backfill` once on existing installations. The backfill reads stored email text and parsed documents. It keeps manual corrections. A missing pass-out year stays blank. Skills combine email and resume entries in source order. Repeated names are deduplicated case-insensitively.
 
-Selecting a position orders applications by the number of distinct matching skills, newest first on ties. The application list shows up to two skills and a count of any others. Open a candidate profile to see the college, pass-out year and full skills grouped by category. The filter excludes education, graduation year and personal attributes from matching. The keyword counts are a reading aid. Review the original documents before making a decision.
+Set `ROLE_SKILLS_JSON` to a JSON object mapping each job title to a comma-separated list of up to 30 required skills. Selecting that position sorts by distinct exact matches ignoring case. Positions without requirements and ties use newest first. The application list shows up to two skills and a count of any others. Open a candidate profile to see the college, pass-out year and complete skills list. The filter excludes education, graduation year and personal attributes from matching. The keyword counts are a reading aid. Review the original documents before making a decision.
 
 | Process | Source | Responsibility |
 |---|---|---|
 | Next.js | `frontend/app/`, `frontend/components/` | Tailwind, shadcn-style Radix controls and TanStack Table. Same-origin API requests and EventSource. |
 | Fastify | `backend/server/api.ts` | Signed admin sessions, Zod validation, API documentation, streaming updates and downloads |
 | Listener | `backend/server/listener.ts`, `backend/server/intake.ts` | Read-only mailbox connection, reconnect, recovery sync and capture |
-| Worker | `backend/server/worker.ts`, `backend/server/extract.ts`, `backend/server/document.mjs` | PostgreSQL queue, MailParser, PDF and DOCX extraction, optional Bedrock Converse and profile matching |
+| Worker | `backend/server/worker.ts`, `backend/server/extract.ts`, `backend/server/document.mjs` | PostgreSQL queue, MailParser, PDF and DOCX extraction, optional Groq, Grok or Bedrock extraction and profile matching |
 | Storage | `backend/server/storage.ts` | Local private files or S3 with server-side encryption |
 | Persistence | `backend/prisma/` | Relational schema, constraints, queue timestamps and notification triggers |
 
@@ -90,7 +90,7 @@ Selecting a position orders applications by the number of distinct matching skil
 
 ## Limits and operations
 
-Only use synthetic data until production access is approved. Defaults keep the mailbox and storage local and disable Bedrock. The standalone app supports one configured administrator. Integrating the existing Super Admin identity and per-user audit attribution is a separate deployment step.
+Only use synthetic data until production access is approved. Defaults keep the mailbox and storage local and disable AI. The standalone app supports one configured administrator. Integrating the existing Super Admin identity and per-user audit attribution is a separate deployment step.
 
 The listener reads all existing messages in the selected folder on the first sync. Emails larger than 25 MiB stay in the mailbox and produce a failed log entry without a downloadable source. Up to 30 files are stored separately. The first ten attachments are eligible for parsing up to 10 MiB each. Further attachments remain in the original EML. PDF previews are extracted text, with a 40-page limit. DOCX parsing checks ZIP expansion and entry count. Scanned PDFs need OCR outside this implementation. Unsupported and unreadable files remain available as downloads. The parser runs with a time and heap limit. It is not an antivirus service or a complete operating system sandbox.
 

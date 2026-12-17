@@ -1,13 +1,13 @@
 import { mkdir, writeFile, utimes, readFile } from 'node:fs/promises'
 import { names, roles, eml, pdf, docx } from './samples'
 import { scan } from '../server/intake'
-import { env, db } from '../server/config'
+import { env, db, provider } from '../server/config'
 import { work } from '../server/worker'
 async function seed() {
   if (
     env.MAIL_MODE !== 'local' ||
     env.STORAGE !== 'local' ||
-    env.BEDROCK_MODEL ||
+    provider !== 'off' ||
     new URL(env.DATABASE_URL).hostname !== '127.0.0.1'
   )
     throw Error('Synthetic local configuration required')

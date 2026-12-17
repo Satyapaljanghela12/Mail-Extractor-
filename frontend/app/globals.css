@@ -1118,31 +1118,11 @@ nav button span {
 .profile-skills {
   grid-column: 1/-1;
 }
-.profile-skills .skill-list {
-  display: grid;
+.profile-skills > span {
+  display: block;
+  overflow-wrap: anywhere;
   margin-top: 7px;
   color: #293249;
   font-size: 13px;
   line-height: 1.48;
-  gap: 6px;
-}
-.profile-skills .skill-line {
-  display: grid;
-  grid-template-columns: 83px 15px minmax(0, 1fr);
-  gap: 4px;
-  align-items: baseline;
-  overflow-wrap: anywhere;
-}
-.profile-skills .skill-line b {
-  font-weight: 540;
-  color: #6c768b;
-}
-.profile-skills .skill-line > span:nth-child(2),
-.profile-skills .absent {
-  color: #b6bdcf;
-}
-.profile-skills label {
-  display: grid;
-  grid-template-columns: 94px minmax(0, 1fr);
-  align-items: center;
 }

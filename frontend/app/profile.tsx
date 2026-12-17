@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Download, Eye, FileText, Mail, PenLine, RotateCcw, TriangleAlert } from 'lucide-react'
 import { Button, Sheet } from '../components/ui'
-import { Skills } from './skills'
-import { api, base, categories, date, err, initials, label, type Message, type Details } from './data'
+import { api, base, date, err, initials, label, type Message, type Details } from './data'
 const labels = {
   name: 'Full name',
   role: 'Applied position',
@@ -203,17 +202,11 @@ export function Profile({
               onSubmit={(e) => {
                 e.preventDefault()
                 const form = new FormData(e.currentTarget)
-                const groups = Object.fromEntries(
-                  categories.map((k) => [k, String(form.get('group-' + k) || '').trim()]),
-                )
-                categories.forEach((k) => form.delete('group-' + k))
                 const changes: Record<string, unknown> = Object.fromEntries(
                   [...form]
                     .map(([k, v]) => [k, String(v).trim() || null])
                     .filter(([k, v]) => v !== (k === 'role' ? item.role : c[k as keyof typeof c])),
                 )
-                if (categories.some((k) => groups[k] !== c.skillGroups[k].join(', ')))
-                  changes.skills = groups
                 if (Object.keys(changes).length) void update(changes)
                 else edit(false)
               }}
@@ -243,18 +236,14 @@ export function Profile({
                       <div key={k} className="field profile-skills">
                         {labels.skills}
                         {editing ? (
-                          categories.map((g) => (
-                            <label key={g}>
-                              {g}
-                              <input
-                                name={'group-' + g}
-                                defaultValue={c.skillGroups[g].join(', ')}
-                                placeholder="Comma-separated skills"
-                              />
-                            </label>
-                          ))
+                          <input
+                            name="skills"
+                            defaultValue={c.skillList.join(', ')}
+                            maxLength={1000}
+                            placeholder="Comma-separated skills"
+                          />
                         ) : (
-                          <Skills data={c.skillGroups} />
+                          <span className="break-words">{c.skillList.join(', ') || '—'}</span>
                         )}
                       </div>
                     )

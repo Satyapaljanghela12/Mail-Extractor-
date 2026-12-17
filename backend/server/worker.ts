@@ -40,8 +40,8 @@ export async function claim() {
   })
 }
 type Taken = NonNullable<Awaited<ReturnType<typeof claim>>>
-function retryAt(job: Taken) {
-  return new Date(Date.now() + Math.min(60000, 2000 * 2 ** job.cycle))
+function retryAt(job: Taken, minimumMs = 0) {
+  return new Date(Date.now() + Math.max(minimumMs, Math.min(60000, 2000 * 2 ** job.cycle)))
 }
 async function commit(job: Taken, result: Awaited<ReturnType<typeof extract>>) {
   const { flags, p, meta, files } = result
@@ -135,7 +135,7 @@ async function commit(job: Taken, result: Awaited<ReturnType<typeof extract>>) {
         where: { id: job.id },
         data: {
           status: retry ? 'Pending' : status,
-          availableAt: retry ? retryAt(job) : new Date(),
+          availableAt: retry ? retryAt(job, result.retryMs) : new Date(),
           ...(unique.length ? { errors: { create: { reason: unique.join(' · ') } } } : {}),
         },
       })

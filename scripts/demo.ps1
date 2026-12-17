@@ -27,7 +27,7 @@ if ($Action -eq 'stop') {
 }
 if (Test-Path -LiteralPath $state) {throw 'Stop the previous demo before starting it again.'}
 if (!(Test-Path 'frontend/.next/BUILD_ID') -or !(Test-Path 'backend/dist/server/api.js')) {throw 'Run npm run build first.'}
-node --env-file=backend/.env -e "if(process.env.MAIL_MODE!=='local'||process.env.STORAGE!=='local'||process.env.BEDROCK_MODEL||new URL(process.env.DATABASE_URL).host!=='127.0.0.1:55439')process.exit(1)"
+node --env-file=backend/.env -e "if(process.env.MAIL_MODE!=='local'||process.env.STORAGE!=='local'||(process.env.AI_PROVIDER||'off')!=='off'||process.env.BEDROCK_MODEL||new URL(process.env.DATABASE_URL).host!=='127.0.0.1:55439')process.exit(1)"
 if ($LASTEXITCODE) {throw 'Local synthetic configuration required.'}
 $entries=@()
 if (!(Test-Path -LiteralPath 'backend/.local/db/PG_VERSION')) {throw 'Initialize the database and run migrations first.'}

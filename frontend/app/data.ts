@@ -1,6 +1,4 @@
 // Only the JSON fields used by the dashboard. Dates arrive as ISO strings.
-export const categories = ['Frontend', 'Backend', 'Database', 'Production', 'Other'] as const
-export type SkillGroups = Record<(typeof categories)[number], string[]>
 export const applicationStatuses = [
   'New',
   'Reviewing',
@@ -22,7 +20,6 @@ type Candidate = {
   duration: string | null
   links: string | null
   skillList: string[]
-  skillGroups: SkillGroups
 }
 type Application = { id: string; role: string | null }
 export type Person = Application & {

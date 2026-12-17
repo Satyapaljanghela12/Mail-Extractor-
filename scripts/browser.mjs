@@ -9,6 +9,7 @@ if (
   process.env.APP_ORIGIN !== 'http://127.0.0.1:3000' ||
   process.env.MAIL_MODE !== 'local' ||
   process.env.STORAGE !== 'local' ||
+  (process.env.AI_PROVIDER || 'off') !== 'off' ||
   process.env.BEDROCK_MODEL
 )
   throw Error('Local demo only')
@@ -55,7 +56,7 @@ try {
   await position.selectOption('')
   await expect(applicants.getByText('Priya Sharma', { exact: true })).toBeVisible()
   await page.getByText('Aarav Mehta', { exact: true }).click()
-  await expect(page.locator('.profile-skills')).toContainText('Frontend')
+  await expect(page.locator('.profile-skills')).toContainText('React, TypeScript')
   await page.getByLabel('Preview resume').click()
   await expect(page.locator('.preview')).toContainText('Education')
   await page.getByText('View email').click()

@@ -16,7 +16,7 @@ import pg from 'pg'
 import { db, env, mailbox, log, hash } from './config'
 import { profile } from './extract'
 import { get } from './storage'
-import { categories, criteriaFor, grouped, matches, skillTokens } from '../shared/skills'
+import { matches, skillTokens } from '../shared/skills'
 type SkillSource = {
   submittedSkills: string | null
   candidate: { locked: string[]; skills: string | null }
@@ -30,9 +30,8 @@ function visible<T extends SkillSource>(a: T) {
     ...rest,
     candidate: {
       ...a.candidate,
-      skills,
+      skills: skillTokens(skills).join(', ') || null,
       skillList: skillTokens(skills),
-      skillGroups: grouped(skills),
     },
   }
 }
@@ -207,7 +206,11 @@ export async function build() {
     }) => {
       if (!role && (requested === 'match' || custom)) throw fail(400, 'Select a position first')
       const sort = requested ?? (role ? 'match' : 'receivedAt')
-      const criteria = role ? (custom ? skillTokens(custom) : criteriaFor(role)) : []
+      const criteria = role
+        ? custom
+          ? skillTokens(custom)
+          : skillTokens(env.ROLE_SKILLS_JSON.get(role.toLowerCase()) ?? '')
+        : []
       if (criteria.length > 30) throw fail(400, 'Use up to 30 skills')
       const describe = (a: Prisma.ApplicationGetPayload<{ include: { candidate: true } }>) => ({
         ...visible(a),
@@ -308,24 +311,12 @@ export async function build() {
       }),
     ),
   )
-  // Keep accepting plain text from API clients. The dashboard sends all five
-  // groups together so that skill aliases and category rules live here only.
-  const skillFields = z
-    .record(z.enum(categories), z.string().max(1000))
-    .transform(
-      (groups) =>
-        categories
-          .flatMap((k) =>
-            groups[k]
-              .split(/[,;]+/)
-              .map((s) => s.trim())
-              .filter(Boolean)
-              .map((s) => (grouped(s)[k].length ? s : k + ': ' + s)),
-          )
-          .join(', ') || null,
-    )
+  // Flatten legacy dashboard submissions without assigning categories.
+  const legacy = z
+    .record(z.enum(['Frontend', 'Backend', 'Database', 'Production', 'Other']), z.string().max(1000))
+    .transform((groups) => skillTokens(Object.values(groups).join(',')).join(', ') || null)
     .pipe(profile.shape.skills)
-  const editable = profile.extend({ skills: z.union([profile.shape.skills, skillFields]) })
+  const editable = profile.extend({ skills: z.union([profile.shape.skills, legacy]) })
   const updates = editable
     .partial()
     .extend({

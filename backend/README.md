@@ -42,3 +42,15 @@ The backend listens at `http://127.0.0.1:4310/api/v1`. The URL serves API routes
 The local listener reads numbered email files from `.local/inbox/`. The local storage adapter keeps messages and attachments under `.local/objects/`. Keep `.env` and `.local/` private. Keep the same database password when restarting. The setup script preserves an existing `.env`.
 
 For a separate frontend, set `APP_ORIGIN` to the exact browser origin and proxy `/api/` to this API. The default browser origin is `http://127.0.0.1:3000`. Only backend processes need database, mailbox or AWS credentials.
+
+## AI extraction
+
+Use the same backend settings for development and production. Confirm provider approval before processing applicant data. Use synthetic messages during tests. Keep keys in the server environment and out of the frontend, logs and source control.
+
+For GroqCloud set `AI_PROVIDER=groq`, `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-120b`. The worker requests [strict structured output](https://console.groq.com/docs/structured-outputs) from the Groq chat API. It sends up to 16,000 characters of combined subject, body and extracted document text to limit usage. This is a character budget, so actual token usage can vary. Longer inputs trigger review. Local rules still process the parsed text independently. When Groq returns HTTP 429, the worker honors the retry delay up to 24 hours within the configured attempt limit. Authentication failures trigger review without automatic retries.
+
+For xAI Grok set `AI_PROVIDER=grok` with `XAI_API_KEY` and `GROK_MODEL`. The worker sends up to 50,000 characters to the [xAI Responses API](https://docs.x.ai/developers/rest-api-reference/inference/chat) with `store: false`.
+
+Switch to `AI_PROVIDER=bedrock` with a Converse-compatible `BEDROCK_MODEL` and appropriate AWS permissions when ready. Use `AI_PROVIDER=off` for rules alone. Restart processes after changing settings. The worker calls one provider per eligible message, checks suggestions against the source and flags model additions for review. Failures retain rule-based fields and use the existing retry policy. No provider automatically hands documents to another provider.
+
+Set `ROLE_SKILLS_JSON` to a JSON object mapping position titles to comma-separated required skills. The default is empty. Unconfigured positions use newest first. Skills from the email and attachments share a single list. The API accepts manual corrections as a comma-separated string.

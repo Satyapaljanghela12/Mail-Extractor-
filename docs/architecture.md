@@ -18,7 +18,7 @@ flowchart LR
   listener -->|Checkpoint and pending job| db[(Lightsail PostgreSQL)]
   worker <-->|Claim and commit| db
   worker <-->|Source and attachments| s3
-  worker <-->|Optional Converse| nova[Bedrock • Nova]
+  worker <-->|Optional extraction| model[Groq, Grok or Amazon Bedrock]
   api <-->|Read, edit and LISTEN| db
   api -->|Authenticated reads| s3
   iam[IAM] -.-> worker

@@ -39,20 +39,6 @@ For example, send the following JSON to PATCH an application. Only include chang
 }
 ```
 
-Candidate fields are name, email, phone, education, college, passoutYear, skills, experience, duration and links. Email must be valid when supplied. Values are strings or null. For skills, clients may also submit an object with all five categories as comma-separated strings. Use an empty string for an empty category.
-
-```json
-{
-  "skills": {
-    "Frontend": "React, TypeScript",
-    "Backend": "Node.js",
-    "Database": "PostgreSQL",
-    "Production": "AWS",
-    "Other": ""
-  }
-}
-```
-
-Application lists and details include `candidate.skillList` and `candidate.skillGroups` for display, along with the original `candidate.skills` string. The backend owns the category and alias rules. Edit history includes actor, timestamp and changes. Errors use `{"error":{"code":409,"message":"Conflicting record"}}` with HTTP status codes including 400, 401, 403, 404, 409, 429 and 500.
+Candidate fields are name, email, phone, education, college, passoutYear, skills, experience, duration and links. Email must be valid when supplied. Values are strings or null. Send skills as a comma-separated string or null. Legacy five-group requests are flattened. Lists and details expose the display array `candidate.skillList` and the text `candidate.skills`. Clients using the retired `candidate.skillGroups` field should switch to `candidate.skillList`. Matching ignores case and preserves punctuation. Edit history includes actor, timestamp and changes. Errors use `{"error":{"code":409,"message":"Conflicting record"}}` with HTTP status codes including 400, 401, 403, 404, 409, 429 and 500.
 
 For Super Admin integration, replace the standalone login guard with the host application's verified Super Admin check, populate the audit actor from the authenticated principal, and retain the same origin for cookies, file downloads and EventSource. Refetch lists and the open profile on each event, including the initial connection. No applicant data is transmitted in SSE payloads.

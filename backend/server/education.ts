@@ -1,4 +1,4 @@
-import { categories, grouped, mentions, normalizeSkill, type Category } from '../shared/skills'
+import { mergeSkills } from '../shared/skills'
 const clean = (v: string) => v.replace(/^[\s:*•\-–—]+|[.\s]+$/g, '')
 const collegeContext =
   /\b(?:b\.?\s?(?:tech|e|sc|com|a|des)|m\.?\s?(?:tech|e|sc|com|a|des)|bca|mca|bba|mba|bachelor(?:'s)?|master(?:'s)?|ph\.?d|degree|college|university|institute of technology)\b/i
@@ -66,56 +66,44 @@ export function institution(s: string) {
 }
 const markers =
   /^(?:[-*•]\s*)?(?:(?:technical|core|key|professional|programming|my|relevant)\s+)?(skills?|technologies|tech stack|languages|frameworks|tools|front[ -]?end|back[ -]?end|databases?|db|production|cloud|devops|deployment|other)(?: skills?| technologies)?\s*(?:[:–—-]\s*|$)(.*)$/i
-const sections: Record<string, Category> = {
-  frontend: 'Frontend',
-  backend: 'Backend',
-  database: 'Database',
-  databases: 'Database',
-  db: 'Database',
-  production: 'Production',
-  devops: 'Production',
-  cloud: 'Production',
-  deployment: 'Production',
-  other: 'Other',
-}
 function readSkills(text: string) {
   const tokens: string[] = []
-  let section: string | undefined
+  let section = false
   for (const raw of text.split(/\r?\n/)) {
     const s = raw.trim()
-    if (!s) continue
-    const m = s.match(markers)
-    if (m && !m[2]) {
-      section = m[1]
-      continue
-    }
-    const value = m?.[2] ?? (section && !/^\w+\s*[:–—-]/.test(s) ? s : undefined)
-    const category = sections[(m?.[1] || section || '').toLowerCase().replace(/[\s-]/g, '')]
-    section = undefined
-    if (value) {
-      for (const part of value.split(/\s*(?:[,;|•]|\s+and\s+|\s+\/\s+)\s*/i)) {
-        const t = clean(part)
-        if (
-          !t ||
-          /^(?:none|n\/a|na|not (?:specified|mentioned|available)|nil)$/i.test(t) ||
-          /^(?:no|without|not)\s/i.test(t)
-        )
-          continue
-        const extracted = mentions(t)
-        for (const token of extracted.length ? extracted : t.length <= 60 ? [normalizeSkill(t)] : []) {
-          const needsLabel = category && !grouped(token)[category].length
-          tokens.push(needsLabel ? category + ': ' + token : token)
-        }
-      }
-    } else if (
-      !/^(?:https?:|(?:name|role|position|subject|from|to|phone|email|college|university|education|degree|duration)\s*[:-])/i.test(
+    const header = s.match(markers)
+    const bullet = /^[-*•]\s+/.test(s)
+    const phrase = s.match(
+      /^(?:I (?:use|work with|am proficient in|have experience (?:with|in))|proficient in|experienced with|built .{1,60}? using)\s+(.+)$/i,
+    )
+    if (header) section = !header[2] || bullet
+    else if (
+      !s ||
+      /^(?:education|experience|projects?|employment|certifications?|work history|summary|languages spoken)\b/i.test(
         s,
       )
-    ) {
-      tokens.push(...mentions(s.replace(/https?:\/\/\S+|\S+@\S+/g, ''), true))
+    )
+      section = false
+    let value = header?.[2] ?? phrase?.[1]
+    if (value === undefined && section) {
+      value = s.replace(/^[-*•]\s+/, '')
+      if (/^[^:]{1,40}:/.test(value)) {
+        if (!bullet) {
+          section = false
+          continue
+        }
+        value = value.replace(/^[^:]{1,40}:\s*/, '')
+      }
+      if (!bullet) section = false
+    }
+    if (!value) continue
+    for (const part of value.split(/\s*(?:[,;|•]|\s+and\s+|\s+\/\s+)\s*/i)) {
+      const t = clean(part)
+      if (!t || /^(?:none|n\/a|na|nil|(?:no|without|not|never)\s.*)$/i.test(t)) continue
+      tokens.push(t)
     }
   }
-  return [...new Set(tokens)]
+  return tokens
 }
 export function qualifications(body: string, docs: string[], flags: Set<string>, subject = '') {
   const fromMail = graduation(body + '\n' + subject, flags)
@@ -123,18 +111,5 @@ export function qualifications(body: string, docs: string[], flags: Set<string>,
   if (fromMail && fromCV && fromMail !== fromCV) flags.add('Conflicting pass-out year')
   const mail = readSkills(body),
     resume = docs.flatMap(readSkills)
-  const explicit = grouped(mail.join(', '))
-  const skills = [
-    ...new Set([
-      ...mail,
-      ...resume.filter((s) => categories.some((g) => grouped(s)[g].length && !explicit[g].length)),
-    ]),
-  ]
-  let used = 0
-  const limited = skills.filter((s) => {
-    used += s.length + 2
-    return used <= 1002
-  })
-  if (limited.length < skills.length) flags.add('Check skills length')
-  return { passoutYear: fromMail ?? fromCV, skills: limited.join(', ') || null }
+  return { passoutYear: fromMail ?? fromCV, skills: mergeSkills([...mail, ...resume], flags) }
 }
