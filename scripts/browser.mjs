@@ -77,7 +77,7 @@ try {
   await page.getByLabel('Search', { exact: true }).fill('priya')
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await page.getByLabel('Search', { exact: true }).fill('')
-  await page.getByRole('button', { name: 'Processing log' }).click()
+  await page.getByRole('button', { name: /Processed emails/ }).click()
   await page.locator('.jobs').waitFor()
   await page.locator('nav').getByText('Applications', { exact: true }).click()
   await page.setViewportSize({ width: 390, height: 844 })

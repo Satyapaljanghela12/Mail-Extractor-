@@ -4,7 +4,6 @@ import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tan
 import {
   Users,
   Inbox,
-  Activity,
   RefreshCw,
   Search,
   ChevronRight,
@@ -17,7 +16,6 @@ import {
   CheckCircle2,
   Clock3,
   CircleAlert,
-  FileWarning,
   LogOut,
   Mail,
   Menu,
@@ -600,13 +598,10 @@ function Dashboard() {
         <Logo />
         <small className="navlabel">Workspace</small>
         <nav>
-          {[Inbox, FileWarning, Activity].map((Icon, i) => (
-            <button key={i} className={f.tab === i ? 'active' : ''} onClick={() => go(i)}>
-              <Icon />
-              {nav[i]}
-              {i === 1 && !!stats?.review && <span>{stats.review}</span>}
-            </button>
-          ))}
+          <button className={f.tab === 0 ? 'active' : ''} onClick={() => go(0)}>
+            <Inbox />
+            {nav[0]}
+          </button>
         </nav>
         <section className="health">
           <h4>
