@@ -1,119 +1,268 @@
-import { useEffect, useState } from 'react'
-import { Check, Download, Eye, FileText, Mail, PenLine, RotateCcw, TriangleAlert } from 'lucide-react'
+import { useEffect, useState, useRef } from 'react'
+import { Tabs } from 'radix-ui'
+import {
+  ArrowUpRight,
+  BriefcaseBusiness,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  EyeOff,
+  FileText,
+  Globe,
+  GraduationCap,
+  Layers,
+  Mail,
+  PenLine,
+  Phone,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react'
 import { Button, Sheet } from '../components/ui'
-import { api, base, date, err, initials, label, type Message, type Details } from './data'
-const labels = {
-  name: 'Full name',
-  role: 'Applied position',
-  email: 'Email address',
-  phone: 'Contact number',
-  education: 'Education',
-  college: 'College or university',
-  passoutYear: 'College pass-out year',
-  skills: 'Technical skills',
-  experience: 'Work experience',
-  duration: 'Experience duration',
-  links: 'Professional links',
-}
+import { api, date, err, initials, profileLabels as labels, type Details } from './data'
+import { Activity, Source } from './profile-sources'
+import styles from './profile.module.css'
+
 type Key = keyof typeof labels
-function Source({ message: m, retry }: { message: Message; retry: (id: string) => void }) {
-  const [email, setEmail] = useState<Message>()
-  const [preview, setPreview] = useState<{ id: string; text: string }>()
-  const [error, setError] = useState('')
-  const j = m.job
+
+function webLink(value: string) {
+  try {
+    const url = new URL(value)
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url
+  } catch {
+    // Leave incomplete addresses as plain text.
+  }
+}
+
+function Links({ value }: { value: string }) {
+  const links = value
+    .split(/(?:,\s+|[\r\n]+|\s+(?=https?:\/\/))/i)
+    .map((s) => s.trim())
+    .filter(Boolean)
   return (
-    <section className="source">
-      <h4>{m.subject || 'No subject'}</h4>
-      <p>
-        {m.sender} · {date(m.receivedAt, true)}
-      </p>
-      <div className="flex flex-wrap gap-2 my-3">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            email
-              ? setEmail(undefined)
-              : api<Message>('emails/' + m.id)
-                  .then(setEmail)
-                  .catch((e) => setError(err(e)))
-          }
-        >
-          <Mail />
-          {email ? 'Hide email' : 'View email'}
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <a href={base + 'emails/' + m.id + '?raw=1'}>
-            <Download />
-            EML
+    <div className={styles.links} aria-label="Professional links">
+      {links.map((raw, i) => {
+        const url = webLink(raw)
+        if (!url) return <span key={i}>{raw}</span>
+        const host = url.hostname.replace(/^www\./, '')
+        const title = host === 'github.com' ? 'GitHub' : host === 'linkedin.com' ? 'LinkedIn' : host
+        return (
+          <a key={i} href={url.href} target="_blank" rel="noopener noreferrer" title={url.href}>
+            <Globe size={14} />
+            <span>{title}</span>
+            <ArrowUpRight size={13} />
           </a>
-        </Button>
-        {['Partial', 'Failed'].includes(j.status) && (
-          <Button size="sm" variant="outline" onClick={() => retry(j.id)}>
-            <RotateCcw />
-            Retry
-          </Button>
-        )}
-      </div>
-      {email && (
-        <div className="preview">
-          To: {email.recipients}
-          <br />
-          {email.body || 'Empty message'}
-          <details>
-            <summary>Extracted fields</summary>
-            {JSON.stringify(email.extracted, null, 2)}
-          </details>
+        )
+      })}
+    </div>
+  )
+}
+
+function Skills({ skills }: { skills: string[] }) {
+  const [expanded, expand] = useState(false)
+  const limit = 8
+  return (
+    <section className={styles.block}>
+      <h3>
+        <Layers />
+        Technical skills {skills.length > 0 && <small>{skills.length}</small>}
+      </h3>
+      {skills.length ? (
+        <div className={styles.skills}>
+          {(expanded ? skills : skills.slice(0, limit)).map((skill) => (
+            <span key={skill}>{skill}</span>
+          ))}
+          {skills.length > limit && (
+            <button type="button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+              {expanded ? 'Show less' : '+' + (skills.length - limit) + ' more'}
+              <ChevronDown size={14} />
+            </button>
+          )}
         </div>
+      ) : (
+        <p>No skills provided</p>
       )}
-      {m.files.map((f) => (
-        <div key={f.id}>
-          <div className="file">
-            <FileText />
-            <span className="grow">
-              {f.name}
-              <small>
-                {Math.ceil(f.size / 1024)} KB {f.issue && ' · ' + f.issue}
-              </small>
-            </span>
-            {!f.issue && (
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Preview resume"
-                onClick={() =>
-                  preview?.id === f.id
-                    ? setPreview(undefined)
-                    : api<{ text: string }>('attachments/' + f.id + '?preview=1')
-                        .then((v) => setPreview({ id: f.id, text: v.text }))
-                        .catch((e) => setError(err(e)))
-                }
-              >
-                <Eye />
-              </Button>
-            )}
-            <Button asChild variant="ghost" size="icon">
-              <a aria-label="Download attachment" href={base + 'attachments/' + f.id}>
-                <Download />
-              </a>
-            </Button>
-          </div>
-          {preview?.id === f.id && <div className="preview">{preview.text}</div>}
-        </div>
-      ))}
-      <details>
-        <summary>
-          {label(j.status)} · {j.attempts} processing attempt{j.attempts === 1 ? '' : 's'}
-        </summary>
-        <p>Last update {date(j.updatedAt, true)}</p>
-        {j.errors.map((e) => (
-          <p key={e.id}>
-            {date(e.at, true)} · {e.reason}
-          </p>
-        ))}
-      </details>
-      {error && <p role="alert">{error}</p>}
     </section>
+  )
+}
+
+function Review({ flags, busy, review }: { flags: string[]; busy: boolean; review: () => void }) {
+  return (
+    <details className={styles.review}>
+      <summary>
+        <TriangleAlert size={17} />
+        <strong>Needs review</strong>
+        <span>
+          {flags.length} {flags.length === 1 ? 'issue' : 'issues'}
+        </span>
+        <ChevronDown size={16} />
+      </summary>
+      <ul>
+        {flags.map((flag) => (
+          <li key={flag}>{flag}</li>
+        ))}
+      </ul>
+      <Button disabled={busy} size="sm" variant="outline" onClick={review}>
+        <Check />
+        Mark as reviewed
+      </Button>
+    </details>
+  )
+}
+
+function Qualification({ text, detail }: { text: string | null; detail: string | null }) {
+  const [title, ...rest] = text?.split(/\s+\|\s+/) ?? []
+  if (detail && title && !text?.includes(detail)) rest.push(detail)
+  return (
+    <>
+      <p className={styles.value}>{title || detail || '—'}</p>
+      {!!rest.length && <p>{rest.join(' · ')}</p>}
+    </>
+  )
+}
+
+function Overview({ item, open }: { item: Details; open: (id: string) => void }) {
+  const c = item.candidate
+  const email = c.email || item.submittedEmail
+  return (
+    <>
+      <section className={styles.contact} aria-label="Contact details">
+        <div className={styles.contacts}>
+          <div>
+            <Mail size={16} />
+            <div>
+              <small>Email address</small>
+              {email ? (
+                <a href={'mailto:' + encodeURIComponent(email).replace('%40', '@')}>{email}</a>
+              ) : (
+                '—'
+              )}
+              {!c.email && item.submittedEmail && (
+                <small className={styles.pending}>Submitted · Pending review</small>
+              )}
+            </div>
+          </div>
+          <div>
+            <Phone size={16} />
+            <div>
+              <small>Contact number</small>
+              {c.phone && /^[+\d().\s-]+$/.test(c.phone) ? (
+                <a href={'tel:' + c.phone.replace(/[^\d+]/g, '')}>{c.phone}</a>
+              ) : (
+                c.phone || '—'
+              )}
+            </div>
+          </div>
+        </div>
+        {c.links && <Links value={c.links} />}
+      </section>
+      <Skills skills={c.skillList} />
+      <section className={styles.block}>
+        <h3>
+          <BriefcaseBusiness />
+          Work experience
+        </h3>
+        <Qualification text={c.experience} detail={c.duration} />
+      </section>
+      <section className={styles.block}>
+        <h3>
+          <GraduationCap />
+          Education
+          {c.passoutYear && (
+            <span className={styles.year}>
+              Pass-out year <strong>{c.passoutYear}</strong>
+            </span>
+          )}
+        </h3>
+        <Qualification text={c.education} detail={c.college} />
+      </section>
+      {c.applications.length > 1 && (
+        <section className={styles.block}>
+          <h3>Other applications</h3>
+          {c.applications
+            .filter((a) => a.id !== item.id)
+            .map((a) => (
+              <button type="button" className={styles.other} key={a.id} onClick={() => open(a.id)}>
+                {a.role || 'No role'}
+                <ChevronRight size={16} />
+              </button>
+            ))}
+        </section>
+      )}
+    </>
+  )
+}
+
+function Editor({
+  item,
+  busy,
+  cancel,
+  save,
+}: {
+  item: Details
+  busy: boolean
+  cancel: () => void
+  save: (changes: Record<string, unknown>) => void
+}) {
+  // Compare against the snapshot from when editing started, even across live refreshes.
+  const [initial] = useState(item)
+  const value = (key: Key) => (key === 'role' ? initial.role : initial.candidate[key])
+  return (
+    <form
+      className={styles.editor}
+      onSubmit={(event) => {
+        event.preventDefault()
+        const changes: Record<string, unknown> = {}
+        for (const [k, v] of new FormData(event.currentTarget)) {
+          const next = String(v).trim() || null
+          if (next !== value(k as Key)) changes[k] = next
+        }
+        if (Object.keys(changes).length) save(changes)
+        else cancel()
+      }}
+    >
+      <div className={styles.fields}>
+        {(Object.keys(labels) as Key[]).map((k) => {
+          const multi = ['education', 'skills', 'experience', 'links'].includes(k)
+          const props = {
+            name: k,
+            defaultValue: value(k) || '',
+            maxLength: k === 'passoutYear' ? 4 : 1000,
+          }
+          return (
+            <label key={k} className={multi ? styles.wide : undefined}>
+              {labels[k]}
+              {multi ? (
+                <textarea
+                  {...props}
+                  rows={k === 'skills' ? 4 : 2}
+                  placeholder={k === 'skills' ? 'Separate skills with commas' : undefined}
+                />
+              ) : (
+                <input
+                  {...props}
+                  type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'}
+                  pattern={k === 'passoutYear' ? '(19[5-9][0-9]|20[0-9]{2})' : undefined}
+                  inputMode={k === 'passoutYear' ? 'numeric' : undefined}
+                />
+              )}
+              {k === 'email' && !value('email') && initial.submittedEmail && (
+                <small>Submitted for review · {initial.submittedEmail}</small>
+              )}
+            </label>
+          )
+        })}
+      </div>
+      <div className={styles.save}>
+        <Button type="button" variant="outline" disabled={busy} onClick={cancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          <Check />
+          {busy ? 'Saving…' : 'Save changes'}
+        </Button>
+      </div>
+    </form>
   )
 }
 export function Profile({
@@ -133,13 +282,23 @@ export function Profile({
   const [editing, edit] = useState(false)
   const [error, setError] = useState('')
   const [busy, save] = useState(false)
+  const [tab, setTab] = useState('overview')
+  const [selected, select] = useState<string>()
+  const scroll = useRef<HTMLDivElement>(null)
+  function changeTab(next: string, fileId?: string) {
+    select(fileId)
+    setTab(next)
+    scroll.current?.scrollTo(0, 0)
+  }
   useEffect(() => {
     let active = true
     api<Details>('applications/' + id)
       .then((a) => {
         if (active) set(a)
       })
-      .catch((e) => setError(err(e)))
+      .catch((e) => {
+        if (active) setError(err(e))
+      })
     return () => {
       active = false
     }
@@ -153,6 +312,7 @@ export function Profile({
         retry ? 'POST' : 'PATCH',
         data,
       )
+      if (editing) changeTab('overview')
       edit(false)
       refresh()
     } catch (e) {
@@ -161,162 +321,123 @@ export function Profile({
       save(false)
     }
   }
+
   const c = item?.candidate
+  const files = item?.emails.flatMap((m) => m.files).filter((f) => !f.issue) ?? []
+  const resume = files.find((f) => /resume|cv\b/i.test(f.name)) ?? files[0]
+  const showingResume = !!resume && selected === resume.id
   return (
-    <Sheet title="Applicant profile" onClose={close}>
-      <article>
-        {error && <p role="alert">{error}</p>}
-        {item && c ? (
-          <>
-            <div className="flex gap-4 items-center">
-              <span className="avatar large">{initials(c.name)}</span>
-              <div className="grow">
-                <h2>{c.name || 'Unknown applicant'}</h2>
-                <p>
-                  {item.role || 'Position unknown'} · {date(item.receivedAt)}
-                </p>
-              </div>
-              <span className={'badge ' + item.stage} title="Hiring status">
-                {item.stage}
-              </span>
-            </div>
-            {!!item.flags.length && (
-              <div className="warning">
-                <h4>
-                  <TriangleAlert size={16} /> Needs review
-                </h4>
-                {item.flags.join(' · ')}
-                <div>
-                  <Button
-                    disabled={busy}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => update({ reviewed: true })}
-                  >
-                    Mark as reviewed
-                  </Button>
-                </div>
-              </div>
-            )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = new FormData(e.currentTarget)
-                const changes: Record<string, unknown> = Object.fromEntries(
-                  [...form]
-                    .map(([k, v]) => [k, String(v).trim() || null])
-                    .filter(([k, v]) => v !== (k === 'role' ? item.role : c[k as keyof typeof c])),
-                )
-                if (Object.keys(changes).length) void update(changes)
-                else edit(false)
-              }}
-            >
-              <h3>
-                Applicant details
-                {!editing && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={(e) => {
-                      e.preventDefault()
-                      edit(true)
-                    }}
-                  >
-                    <PenLine />
-                    Edit
-                  </Button>
-                )}
-              </h3>
-              <div className="grid sm:grid-cols-2 gap-5">
-                {(Object.keys(labels) as Key[]).map((k) => {
-                  const v = k === 'role' ? item.role : c[k]
-                  if (k === 'skills')
-                    return (
-                      <div key={k} className="field profile-skills">
-                        {labels.skills}
-                        {editing ? (
-                          <input
-                            name="skills"
-                            defaultValue={c.skillList.join(', ')}
-                            maxLength={1000}
-                            placeholder="Comma-separated skills"
-                          />
-                        ) : (
-                          <span className="break-words">{c.skillList.join(', ') || '—'}</span>
-                        )}
-                      </div>
-                    )
-                  return (
-                    <label key={k} className="field">
-                      {labels[k]}
-                      {editing ? (
-                        <input
-                          name={k}
-                          type={k === 'email' ? 'email' : 'text'}
-                          defaultValue={v || ''}
-                          maxLength={k === 'passoutYear' ? 4 : 1000}
-                          pattern={k === 'passoutYear' ? '(19[5-9][0-9]|20[0-9]{2})' : undefined}
-                          inputMode={k === 'passoutYear' ? 'numeric' : undefined}
-                        />
-                      ) : (
-                        <strong>
-                          {v ||
-                            (k === 'email' && item.submittedEmail
-                              ? item.submittedEmail + ' (submitted, pending review)'
-                              : '—')}
-                        </strong>
-                      )}
-                    </label>
-                  )
-                })}
-              </div>
-              {editing && (
-                <div className="flex gap-2 mt-4">
-                  <Button disabled={busy}>
-                    <Check />
-                    Save changes
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => edit(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              )}
-            </form>
-            {c.applications.length > 1 && (
-              <>
-                <h3>Other applications</h3>
-                {c.applications
-                  .filter((a) => a.id !== id)
-                  .map((a) => (
-                    <Button variant="outline" key={a.id} onClick={() => open(a.id)}>
-                      {a.role || 'No role'}
-                    </Button>
-                  ))}
-              </>
-            )}
-            <h3>Emails & resumes</h3>
-            {item.emails.map((m) => (
-              <Source key={m.id} message={m} retry={(id) => update(undefined, id)} />
-            ))}
-            {!!item.edits.length && (
-              <>
-                <h3>Admin history</h3>
-                {item.edits.map((v) => (
-                  <details key={v.id}>
-                    <summary>
-                      {date(v.at, true)} · {v.actor}
-                    </summary>
-                    <pre className="preview">{JSON.stringify(v.changes, null, 2)}</pre>
-                  </details>
-                ))}
-              </>
-            )}
-          </>
+    <Sheet
+      title={
+        <>
+          <UserRound size={18} />
+          {editing ? 'Edit applicant' : 'Applicant profile'}
+        </>
+      }
+      onClose={close}
+      actions={
+        item &&
+        !editing && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setError('')
+              edit(true)
+            }}
+          >
+            <PenLine />
+            Edit
+          </Button>
+        )
+      }
+    >
+      {error && (
+        <p role="alert" className="mx-5">
+          {error}
+        </p>
+      )}
+      {item && c ? (
+        editing ? (
+          <Editor
+            item={item}
+            busy={busy}
+            cancel={() => {
+              setError('')
+              edit(false)
+            }}
+            save={update}
+          />
         ) : (
-          !error && 'Loading profile…'
-        )}
-      </article>
+          <Tabs.Root ref={scroll} value={tab} onValueChange={changeTab} className={styles.root}>
+            <div className={styles.identity}>
+              <span className={styles.monogram} aria-hidden="true">
+                {initials(c.name)}
+              </span>
+              <div className={styles.identityText}>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <h2>{c.name || 'Unknown applicant'}</h2>
+                  <span className={'badge ' + item.stage} title="Hiring status">
+                    {item.stage}
+                  </span>
+                </div>
+                <p>{item.role || 'Position unknown'}</p>
+                <small>
+                  <CalendarDays size={13} />
+                  Applied {date(item.receivedAt)}
+                </small>
+              </div>
+              {resume && (
+                <Button
+                  size="sm"
+                  className={styles.shortcut}
+                  aria-expanded={showingResume}
+                  onClick={() => changeTab('sources', showingResume ? undefined : resume.id)}
+                >
+                  {showingResume ? <EyeOff /> : <FileText />}
+                  {showingResume ? 'Hide resume' : 'View resume'}
+                </Button>
+              )}
+            </div>
+            <Tabs.List aria-label="Applicant sections" className={styles.tabs}>
+              <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+              <Tabs.Trigger value="sources">
+                Emails &amp; resumes <span>{item.emails.length}</span>
+              </Tabs.Trigger>
+              <Tabs.Trigger value="activity">Activity</Tabs.Trigger>
+            </Tabs.List>
+            <Tabs.Content value="overview" className={styles.panel}>
+              {!!item.flags.length && (
+                <Review flags={item.flags} busy={busy} review={() => update({ reviewed: true })} />
+              )}
+              <Overview item={item} open={open} />
+            </Tabs.Content>
+            <Tabs.Content value="sources" className={styles.panel}>
+              {item.emails.map((m) => (
+                <Source
+                  key={m.id}
+                  message={m}
+                  selected={selected}
+                  select={select}
+                  busy={busy}
+                  retry={(id) => update(undefined, id)}
+                />
+              ))}
+              {!item.emails.length && <p>No emails available.</p>}
+            </Tabs.Content>
+            <Tabs.Content value="activity" className={styles.panel}>
+              <Activity item={item} />
+            </Tabs.Content>
+          </Tabs.Root>
+        )
+      ) : (
+        !error && (
+          <p role="status" className="p-6">
+            Loading profile…
+          </p>
+        )
+      )}
     </Sheet>
   )
 }

@@ -21,6 +21,19 @@ type Candidate = {
   links: string | null
   skillList: string[]
 }
+export const profileLabels = {
+  name: 'Full name',
+  role: 'Applied position',
+  email: 'Email address',
+  phone: 'Contact number',
+  education: 'Education',
+  college: 'College or university',
+  passoutYear: 'Pass-out year',
+  skills: 'Technical skills',
+  experience: 'Work experience',
+  duration: 'Experience duration',
+  links: 'Professional links',
+}
 type Application = { id: string; role: string | null }
 export type Person = Application & {
   candidate: Candidate

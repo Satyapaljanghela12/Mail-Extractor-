@@ -30,10 +30,12 @@ export function Button({
 }
 export function Sheet({
   title,
+  actions,
   children,
   onClose,
 }: {
-  title: string
+  title: React.ReactNode
+  actions?: React.ReactNode
   children: React.ReactNode
   onClose: () => void
 }) {
@@ -49,6 +51,7 @@ export function Sheet({
         <Dialog.Content aria-describedby={undefined} className="sheet">
           <header>
             <Dialog.Title>{title}</Dialog.Title>
+            {actions}
             <Dialog.Close asChild>
               <Button variant="ghost" size="icon" aria-label="Close">
                 <X />
